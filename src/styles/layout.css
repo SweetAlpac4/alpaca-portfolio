@@ -450,28 +450,6 @@
 
 .world-tools__count { color: #d9c48f; font-size: 0.58rem; }
 
-.world-tools__game {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 5px;
-  background: rgba(20, 20, 24, 0.82);
-  border: 2px solid #000;
-  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.6);
-  cursor: pointer;
-}
-
-.world-tools__game:hover {
-  background: rgba(60, 66, 56, 0.9);
-  filter: brightness(1.18);
-}
-
-.world-tools__game svg {
-  width: 23px;
-  height: 23px;
-}
-
 @media (max-width: 420px) {
   .world-tools { gap: 3px; }
   .world-tools__book { padding-inline: 5px; gap: 3px; }
@@ -1024,7 +1002,7 @@
 
 @media (pointer: coarse) {
   .world-tools { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
-  .world-tools__book, .world-tools__game, .lang__btn { min-width: 44px; min-height: 44px; }
+  .world-tools__book, .lang__btn { min-width: 44px; min-height: 44px; }
   .hotbar { bottom: max(6px, env(safe-area-inset-bottom)); }
   .hotbar .hotbar__slot { width: clamp(40px, 12vw, 46px); height: 44px; }
   .xp { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 56px); }

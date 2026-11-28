@@ -2,6 +2,8 @@
 .deep-game::backdrop { background: #060b12df; }
 .deep-game header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #345052; padding-bottom:10px; }
 .deep-game small,.deep-meter { color:#86e5d1; }
+.deep-game .deep-practice { margin-top: 12px; color: #9dbab5; font-size: .72rem; }
+.deep-game .deep-success { margin-top: 12px; color: #b1f5d7; }
 .deep-game h2 { font-size:clamp(1rem,4vw,1.4rem); }
 .deep-game section { display:grid; gap:12px; padding-top:14px; }
 .deep-game p,.deep-game ul,.deep-meter { font-size:.8rem; line-height:1.5; }

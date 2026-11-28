@@ -33,11 +33,11 @@ import { useFishing } from './FishingProvider'
 import { FishIcon, RodIcon } from './FishingIcons'
 import { MaterialIcon } from './MaterialIcons'
 import { FishingScene } from './FishingScene'
+import { getTimePhase } from '../lib/fishingTime'
 
 type Tab = 'cast' | 'chest' | 'journal' | 'rods'
 type Phase = 'idle' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'result'
 type EscapeReason = 'late' | 'snap'
-type TimePhase = 'night' | 'dawn' | 'day' | 'dusk'
 type Result =
   | { kind: 'catch'; fish: FishCatch; perfect: boolean }
   | { kind: 'material'; material: MaterialId; perfect: boolean }
@@ -56,14 +56,6 @@ const TIME_PHASE_KEY = {
   day: 'time_day',
   dusk: 'time_dusk',
 } as const
-
-function getTimePhase(date: Date): TimePhase {
-  const hour = date.getHours()
-  if (hour >= 5 && hour < 7) return 'dawn'
-  if (hour >= 7 && hour < 17) return 'day'
-  if (hour >= 17 && hour < 19) return 'dusk'
-  return 'night'
-}
 
 export function FishingGame({ onClose, onGoToNether }: Props) {
   const { t, pick, lang } = useLang()
@@ -468,6 +460,8 @@ export function FishingGame({ onClose, onGoToNether }: Props) {
     >
       <div
         className="fishing"
+        data-tab={tab}
+        data-phase={phase}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fishing-title"

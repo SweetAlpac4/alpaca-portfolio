@@ -112,16 +112,18 @@ docs/screenshots/   # gameplay and Achievement Book screenshots
 
 ## Minigames
 
-Open the game icon next to the Achievement Book while you are in its biome. The bottom hotbar is for biome navigation. On desktop, use the arrow keys or `1`–`6` to move between sections and `Esc` to close a game. On a phone, tap a hotbar slot and then the game icon.
+Open **Map** in the bottom left, or press `M` from any portfolio section. Choose a destination to enter its game world, then use the play button there. The map also works between game worlds. **Back to portfolio** returns you to the section you left.
 
-| Biome | Minigame | Open | Phone controls |
-| --- | --- | --- | --- |
-| Overworld | [Fishing](#fishing--overworld) | `F` | Tap **Cast**, then hold and release **Reel** |
-| Cave | [Cave Miner — Ore Rush](#cave-miner--ore-rush) | `C` | Tap reachable blocks; switch between Mine and Gear |
-| Deep Dark | [Silent Steps](#silent-steps--deep-dark) | `D` → **Silent Steps** | Swipe the board or tap a neighboring tile |
-| Deep Dark | [Resonance Furnace](#resonance-furnace--deep-dark) | `D` → light the furnace | Tap runes to flip them |
-| Nether | [Nether Brewmaster](#nether-brewmaster) | `N` | Tap **Add** and **Vent heat** |
-| The End | [The Last Flight](#the-last-flight--the-end) | `L` | Hold the sky or **Hold to dive**; release to climb |
+The hotbar, arrow keys, and `1`–`6` move between portfolio sections. `Esc` closes the map or a game.
+
+| Destination | Minigame | Phone controls |
+| --- | --- | --- |
+| Overworld Lake | [Fishing](#fishing--overworld) | Tap **Cast**, then hold and release **Reel** |
+| Cave | [Cave Miner — Ore Rush](#cave-miner--ore-rush) | Tap reachable blocks; switch between Mine and Gear |
+| Deep Dark | [Silent Steps](#silent-steps--deep-dark) | Swipe the board or tap a neighboring tile |
+| Deep Dark | [Resonance Furnace](#resonance-furnace--deep-dark) | Tap runes to flip them |
+| Fortress Workshop | [Nether Brewmaster](#nether-brewmaster) | Tap **Add** and **Vent heat** |
+| The End | [The Last Flight](#the-last-flight--the-end) | Hold the sky or **Hold to dive**; release to climb |
 
 Fishing and mining stock the shared Brewing Bag. Brewing can boost fishing or supply a potion for the furnace, where the Echo Shard and Voidsteel help forge the rod that attracts the Echo Fish.
 
@@ -269,6 +271,12 @@ Tracks are mapped per biome:
 
 - `minecraft.mp3` → Overworld, Cave, Deep Dark
 - `mice-on-venus.mp3` → Nether, The End, Credits
+
+The Silent Steps entrance and board use their own sound design:
+
+- `sculk_clicking1.ogg` → sculk sensors light up for the length of the click
+- `emerge.ogg` → Warden emerges, timed to the roar
+- `cave14.ogg` → looping cave ambience while the board is open; the biome track is paused
 
 ## Assets & credits
 

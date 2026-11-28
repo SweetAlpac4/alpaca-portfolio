@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useLang } from '../i18n'
+import { fadeAudio as fade } from '../lib/audio'
 
 export type TrackName = 'overworld' | 'end'
 
@@ -32,20 +33,12 @@ type MusicContextValue = {
   setTrack: (track: TrackName) => void
   toggleMute: () => void
   setVolume: (value: number) => void
+  // Fade the music out and pause it while a cutscene or ambience takes over.
+  suspend: () => void
+  resume: () => void
 }
 
 const MusicContext = createContext<MusicContextValue | null>(null)
-
-function fade(el: HTMLAudioElement, target: number, duration = 900) {
-  const from = el.volume
-  const start = performance.now()
-  const tick = (now: number) => {
-    const k = Math.min(1, (now - start) / duration)
-    el.volume = Math.max(0, Math.min(1, from + (target - from) * k))
-    if (k < 1) requestAnimationFrame(tick)
-  }
-  requestAnimationFrame(tick)
-}
 
 export function MusicProvider({ children }: { children: ReactNode }) {
   const [started, setStarted] = useState(false)
@@ -71,6 +64,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const bRef = useRef<HTMLAudioElement | null>(null)
   const activeRef = useRef<'a' | 'b'>('a')
   const startedRef = useRef(false)
+  const duckedRef = useRef(false)
   const mutedRef = useRef(muted)
   const volumeRef = useRef(volume)
   const trackRef = useRef<TrackName>('overworld')
@@ -127,16 +121,18 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       await el.play()
       startedRef.current = true
       setStarted(true)
-      fade(el, mutedRef.current ? 0 : volumeRef.current)
+      fade(el, duckedRef.current || mutedRef.current ? 0 : volumeRef.current)
     } catch {
       setAvailable(false)
     }
   }, [])
 
   const setTrack = useCallback((next: TrackName) => {
+    const previousTrack = trackRef.current
     trackRef.current = next
     setTrackState(next)
-    if (!startedRef.current) return
+    // Re-selecting the current track must not restart it from the beginning.
+    if (previousTrack === next || !startedRef.current) return
     const current = activeEl()
     const other = activeRef.current === 'a' ? bRef.current : aRef.current
     if (!current || !other) return
@@ -177,8 +173,29 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
+  const suspend = useCallback(() => {
+    duckedRef.current = true
     if (!startedRef.current) return
+    const el = activeEl()
+    if (!el) return
+    fade(el, 0, 500, () => {
+      if (duckedRef.current) el.pause()
+    })
+  }, [])
+
+  const resume = useCallback(() => {
+    if (!duckedRef.current) return
+    duckedRef.current = false
+    if (!startedRef.current) return
+    const el = activeEl()
+    if (!el) return
+    el.play()
+      .then(() => fade(el, mutedRef.current ? 0 : volumeRef.current, 700))
+      .catch(() => setAvailable(false))
+  }, [])
+
+  useEffect(() => {
+    if (!startedRef.current || duckedRef.current) return
     const el = activeEl()
     if (!el) return
     fade(el, muted ? 0 : volume, 260)
@@ -195,8 +212,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
       setTrack,
       toggleMute,
       setVolume,
+      suspend,
+      resume,
     }),
-    [started, muted, volume, available, track, start, setTrack, toggleMute, setVolume],
+    [started, muted, volume, available, track, start, setTrack, toggleMute, setVolume, suspend, resume],
   )
 
   return <MusicContext.Provider value={value}>{children}</MusicContext.Provider>
