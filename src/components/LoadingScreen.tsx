@@ -17,6 +17,29 @@ const TIP_KEYS = [
   'loading_tip_5',
 ] as const
 
+function LoadingProgress({ progress, label }: { progress: number; label: string }) {
+  return <>
+    <div className="loading__bar" role="progressbar" aria-valuenow={progress} aria-label={label}>
+      <div className="loading__fill" style={{ width: `${progress}%` }} />
+    </div>
+    <p className="loading__pct" aria-hidden="true">{progress}%</p>
+  </>
+}
+
+export function DimensionLoadingScreen({ dimension, progress }: { dimension: 'nether' | 'flight'; progress: number }) {
+  const { t } = useLang()
+
+  return (
+    <div className="loading loading--dimension" data-dimension={dimension}>
+      <div className="loading__panel">
+        <h2 className="loading__logo">{t(dimension === 'nether' ? 'nav_nether' : 'nav_end')}</h2>
+        <p className="loading__sub" role="status">{t('loading_world')}</p>
+        <LoadingProgress progress={progress} label={t('loading_world')} />
+      </div>
+    </div>
+  )
+}
+
 export function LoadingScreen({ ready, onPlay, onEnter }: Props) {
   const { t } = useLang()
   const touch = useTouchControls()
@@ -72,32 +95,22 @@ export function LoadingScreen({ ready, onPlay, onEnter }: Props) {
       aria-label={t('loading_world')}
     >
       <div className="loading__panel">
-        <h1 className="loading__logo">PORTFOLIO</h1>
+        <h1 className="loading__logo">Alpaca World</h1>
         <p className="loading__sub">{t('loading_world')}</p>
 
         <p className="loading__stage" aria-live="polite">
           {stage}
         </p>
 
-        <div
-          className="loading__bar"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          aria-label={t('loading_world')}
-        >
-          <div className="loading__fill" style={{ width: `${progress}%` }} />
-        </div>
-        <p className="loading__pct">{progress}%</p>
+        <LoadingProgress progress={progress} label={t('loading_world')} />
 
         <p className="loading__tip">{t(touch && tipIndex === 0 ? 'touch_tip_game' : touch && tipIndex === 4 ? 'touch_tip_book' : TIP_KEYS[tipIndex])}</p>
 
-        {done && (
-          <button className="mc-btn loading__play" onClick={enter} autoFocus>
+        <div className="loading__action">
+          <button className="mc-btn loading__play" onClick={enter} disabled={!done || leaving} style={{ visibility: done ? 'visible' : 'hidden' }}>
             {t(touch ? 'tap_to_play' : 'click_to_play')}
           </button>
-        )}
+        </div>
       </div>
 
       <p className="loading__meta">Portfolio Edition 1.0</p>

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type AnimationEvent, type CSSProperties, type Ref } from 'react'
 import { useLang, type TranslationKey } from '../i18n'
 import { ROD_BY_ID } from '../lib/fishing'
-import { SKY_ART, WORLD_ART, PASSAGE_ENTRY_MS, PASSAGE_SCULK_MS, FURNACE_ENTRY_MS, NETHER_ENTRY_MS, FLIGHT_ENTRY_MS } from '../lib/worldArt'
+import { SKY_ART, WORLD_ART, PASSAGE_ENTRY_MS, PASSAGE_SCULK_MS, FURNACE_ENTRY_MS, NETHER_ENTRY_MS, FLIGHT_ENTRY_MS, FISHING_ENTRY_MS } from '../lib/worldArt'
 import { AUDIO_FILES } from '../lib/audio'
 import { WorldCanvas } from './WorldCanvas'
+import { DimensionLoadingScreen } from './LoadingScreen'
 import { RodIcon } from './FishingIcons'
 import { MusicControls, useMusic } from './MusicPlayer'
 import { PickaxeIcon } from './OreIcons'
@@ -95,28 +96,45 @@ export function GameMap({ current, onClose, onTravel }: {
   )
 }
 
-export function SkyDescent({ onFinish, onCovered, atEntry = false }: { onFinish: () => void; onCovered?: () => void; atEntry?: boolean }) {
+export type TravelEffect = 'sky' | 'nether' | 'flight'
+
+export function WorldTravel({ effect, ready, onFinish, onCovered }: { effect: TravelEffect; ready: boolean; onFinish: () => void; onCovered: () => void }) {
+  const [progress, setProgress] = useState(0)
   const finish = useRef(onFinish)
   const cover = useRef(onCovered)
   finish.current = onFinish
   cover.current = onCovered
 
   useEffect(() => {
+    const complete = () => { cover.current(); finish.current() }
+    if (effect !== 'sky') {
+      const started = performance.now()
+      const progressTimer = window.setInterval(() => {
+        setProgress(Math.min(100, Math.floor((performance.now() - started) / 26)))
+      }, 65)
+      const coveredTimer = window.setTimeout(() => cover.current(), 150)
+      const timer = window.setTimeout(complete, 3200)
+      return () => { window.clearInterval(progressTimer); window.clearTimeout(timer); window.clearTimeout(coveredTimer) }
+    }
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const changed = () => { if (media.matches) { cover.current?.(); finish.current() } }
+    const changed = () => { if (media.matches) complete() }
     changed()
     media.addEventListener('change', changed)
     // Fallback for interrupted CSS animations and background tabs.
-    const coveredTimer = window.setTimeout(() => cover.current?.(), 300)
-    const timer = window.setTimeout(() => finish.current(), 2600)
+    const coveredTimer = window.setTimeout(() => cover.current(), 300)
+    const timer = window.setTimeout(complete, 2600)
     return () => { media.removeEventListener('change', changed); window.clearTimeout(timer); window.clearTimeout(coveredTimer) }
-  }, [])
+  }, [effect])
 
-  return <div
-    className={`sky-descent${atEntry ? ' sky-descent--entry' : ''}`}
-    aria-hidden="true"
-    onAnimationEnd={event => { if (event.target === event.currentTarget) onFinish() }}
-  >
+  const completeAnimation = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    onCovered()
+    onFinish()
+  }
+
+  if (effect !== 'sky') return <DimensionLoadingScreen dimension={effect} progress={ready ? progress : 0} />
+
+  return <div className="sky-descent" aria-hidden="true" onAnimationEnd={completeAnimation}>
     <div className="sky-descent__view"><img src={SKY_ART} alt="" /><div className="sky-descent__sun" /></div>
     <div className="sky-descent__clouds">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</div>
     <div className="sky-descent__wind">{Array.from({ length: 12 }, (_, i) => <i key={i} />)}</div>
@@ -141,7 +159,7 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
   const { title, place, action } = DESTINATIONS.find(destination => destination.id === id)!
   const world = useRef<HTMLElement>(null)
   const play = useRef<HTMLButtonElement>(null)
-  const [entering, setEntering] = useState<'mine' | 'passage' | 'furnace' | 'nether' | 'flight' | null>(null)
+  const [entering, setEntering] = useState<'fishing' | 'mine' | 'passage' | 'furnace' | 'nether' | 'flight' | null>(null)
   const entryPending = useRef(false)
   const entryAudio = useRef<{ sculk: HTMLAudioElement; emerge: HTMLAudioElement } | null>(null)
   const entryTimers = useRef<number[]>([])
@@ -186,11 +204,11 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
 
   const startGame = () => {
     if (entryPending.current) return
-    if ((id !== 'cave' && id !== 'silent-steps' && id !== 'furnace' && id !== 'nether' && id !== 'flight') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onPlay()
       return
     }
-    if (id === 'furnace' || id === 'nether' || id === 'flight') {
+    if (id === 'fishing' || id === 'furnace' || id === 'nether' || id === 'flight') {
       entryPending.current = true
       setEntering(id)
       return
@@ -237,7 +255,15 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
 
   useEffect(() => {
     if (!entering || !entryPending.current) return
-    const timer = window.setTimeout(finishEntry, entering === 'mine' ? 1200 : entering === 'furnace' ? FURNACE_ENTRY_MS + 200 : entering === 'nether' ? NETHER_ENTRY_MS + 200 : entering === 'flight' ? FLIGHT_ENTRY_MS + 200 : PASSAGE_ENTRY_MS)
+    const entryTimeout = {
+      fishing: FISHING_ENTRY_MS,
+      mine: 1200,
+      passage: PASSAGE_ENTRY_MS,
+      furnace: FURNACE_ENTRY_MS + 200,
+      nether: NETHER_ENTRY_MS + 200,
+      flight: FLIGHT_ENTRY_MS + 200,
+    }
+    const timer = window.setTimeout(finishEntry, entryTimeout[entering])
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const reduced = () => { if (media.matches) finishEntry() }
     const escape = (event: KeyboardEvent) => {
@@ -267,9 +293,9 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
   }, [covered, mapOpen, entering])
 
   return (
-    <section ref={world} className="game-world" data-destination={id} data-entering-mine={entering === 'mine'} data-entering-passage={entering === 'passage'} data-entering-furnace={entering === 'furnace'} data-entering-nether={entering === 'nether'} data-entering-flight={entering === 'flight'} aria-labelledby="game-world-title">
+    <section ref={world} className="game-world" data-destination={id} data-entering-fishing={entering === 'fishing'} data-entering-mine={entering === 'mine'} data-entering-passage={entering === 'passage'} data-entering-furnace={entering === 'furnace'} data-entering-nether={entering === 'nether'} data-entering-flight={entering === 'flight'} aria-labelledby="game-world-title">
       <div className="game-world__terrain" aria-hidden="true">
-        <WorldCanvas scene={id} paused={covered || mapOpen} passageEntry={entering === 'passage'} furnaceEntry={entering === 'furnace'} netherEntry={entering === 'nether'} flightEntry={entering === 'flight'} hasWardenRod={hasWardenRod} soulFlame={soulFlame} dragonReturns={dragonReturns} />
+        <WorldCanvas scene={id} paused={covered || mapOpen} fishingEntry={entering === 'fishing'} passageEntry={entering === 'passage'} furnaceEntry={entering === 'furnace'} netherEntry={entering === 'nether'} flightEntry={entering === 'flight'} hasWardenRod={hasWardenRod} soulFlame={soulFlame} dragonReturns={dragonReturns} />
       </div>
       <div className="game-world__shade" aria-hidden="true" />
       <div className="game-world__controls">
@@ -283,7 +309,7 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
         <button ref={play} type="button" className="mc-btn game-world__play" onClick={startGame}><DestinationIcon id={id} />{t(action)}</button>
       </div>
       <MusicControls />
-      {entering && <div
+      {entering && entering !== 'fishing' && <div
         className={entering === 'flight' ? 'flight-entry-veil' : entering === 'mine' ? 'mine-entry-veil' : (entering === 'furnace' || entering === 'nether') ? 'furnace-entry-veil' : 'passage-entry-veil'}
         style={entering === 'flight' ? { '--flight-entry-ms': `${FLIGHT_ENTRY_MS}ms` } as CSSProperties : entering === 'passage' ? { '--passage-entry-ms': `${PASSAGE_ENTRY_MS}ms` } as CSSProperties : (entering === 'furnace' || entering === 'nether') ? { '--furnace-entry-ms': `${entering === 'furnace' ? FURNACE_ENTRY_MS : NETHER_ENTRY_MS}ms` } as CSSProperties : undefined}
         aria-hidden="true"

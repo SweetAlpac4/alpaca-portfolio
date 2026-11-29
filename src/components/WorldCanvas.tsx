@@ -2,17 +2,17 @@ import { memo, useLayoutEffect, useRef } from 'react'
 import { animateAtlas, animateFlightEntry, animateFurnaceEntry, animatePassageEntry, animateWorld, drawAtlas, WORLD_ART, WORLD_HEIGHT, WORLD_WIDTH, type WorldFlags, type WorldId } from '../lib/worldArt'
 import { getTimePhase } from '../lib/fishingTime'
 
-type Props = WorldFlags & { scene: WorldId | 'atlas'; paused?: boolean; passageEntry?: boolean; furnaceEntry?: boolean; netherEntry?: boolean; flightEntry?: boolean }
+type Props = WorldFlags & { scene: WorldId | 'atlas'; paused?: boolean; fishingEntry?: boolean; passageEntry?: boolean; furnaceEntry?: boolean; netherEntry?: boolean; flightEntry?: boolean }
 
 // Cache all terrain once. Only small pixel effects are repainted at 24 fps.
 // No React updates occur inside the animation loop.
-export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, passageEntry = false, furnaceEntry = false, netherEntry = false, flightEntry = false, hasWardenRod, soulFlame, dragonReturns }: Props) {
+export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fishingEntry = false, passageEntry = false, furnaceEntry = false, netherEntry = false, flightEntry = false, hasWardenRod, soulFlame, dragonReturns }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const elapsed = useRef(0)
   const entryStarted = useRef<number | null>(null)
   const furnaceStarted = useRef<number | null>(null)
   const flightStarted = useRef<number | null>(null)
-  const netherStarted = useRef<number | null>(null)
+  const worldEntryStarted = useRef<number | null>(null)
 
   useLayoutEffect(() => {
     const canvas = ref.current
@@ -26,8 +26,8 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, pa
     else if (entryStarted.current === null) entryStarted.current = performance.now()
     if (!furnaceEntry) furnaceStarted.current = null
     else if (furnaceStarted.current === null) furnaceStarted.current = performance.now()
-    if (!netherEntry) netherStarted.current = null
-    else if (netherStarted.current === null) netherStarted.current = performance.now()
+    if (!fishingEntry && !netherEntry) worldEntryStarted.current = null
+    else if (worldEntryStarted.current === null) worldEntryStarted.current = performance.now()
     if (!flightEntry) flightStarted.current = null
     else if (flightStarted.current === null) flightStarted.current = performance.now()
     const flags = { hasWardenRod, soulFlame, dragonReturns, timePhase: getTimePhase() }
@@ -44,7 +44,7 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, pa
       ctx.translate(cameraX, cameraY)
       if (scene === 'atlas') animateAtlas(ctx, elapsed.current, portrait)
       else if (scene === 'furnace' && furnaceStarted.current !== null) animateFurnaceEntry(ctx, (performance.now() - furnaceStarted.current) / 1000)
-      else animateWorld(ctx, scene, elapsed.current, flags, scene === 'nether' && netherStarted.current !== null ? (performance.now() - netherStarted.current) / 1000 : null)
+      else animateWorld(ctx, scene, elapsed.current, flags, worldEntryStarted.current === null ? null : (performance.now() - worldEntryStarted.current) / 1000)
       if (scene === 'flight' && flightStarted.current !== null) {
         animateFlightEntry(ctx, (performance.now() - flightStarted.current) / 1000, -cameraY)
       }
@@ -131,7 +131,7 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, pa
       document.removeEventListener('visibilitychange', resume)
       motion.removeEventListener('change', resume)
     }
-  }, [scene, paused, passageEntry, furnaceEntry, netherEntry, flightEntry, hasWardenRod, soulFlame, dragonReturns])
+  }, [scene, paused, fishingEntry, passageEntry, furnaceEntry, netherEntry, flightEntry, hasWardenRod, soulFlame, dragonReturns])
 
   return <canvas ref={ref} className={scene === 'atlas' ? 'game-map__art' : 'game-world__art'} width={WORLD_WIDTH} height={WORLD_HEIGHT} aria-hidden="true" />
 })

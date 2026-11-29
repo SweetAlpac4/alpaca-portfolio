@@ -14,7 +14,7 @@ import { useAchievements } from './components/AchievementProvider'
 import { FishingGame } from './components/FishingGame'
 import { useFishing } from './components/FishingProvider'
 import { useNether } from './components/NetherProvider'
-import { GameMap, GameWorld, MapButton, SkyDescent, type GameWorldId } from './components/GameWorlds'
+import { GameMap, GameWorld, MapButton, WorldTravel, type GameWorldId, type TravelEffect } from './components/GameWorlds'
 import { NetherGame } from './components/NetherGame'
 import { EndFlightGame } from './components/EndFlightGame'
 import { DeepDarkGame } from './components/DeepDarkGame'
@@ -41,7 +41,6 @@ export function Portfolio() {
   const portfolioRef = useRef<HTMLDivElement>(null)
   const mapButton = useRef<HTMLButtonElement>(null)
   const restoreMapFocus = useRef(false)
-  const pendingWorld = useRef<GameWorldId | null>(null)
   const toastTimer = useRef<number | null>(null)
   const lastActive = useRef(0)
 
@@ -54,7 +53,7 @@ export function Portfolio() {
   const [mapOpen, setMapOpen] = useState(false)
   const [gameWorld, setGameWorld] = useState<GameWorldId | null>(null)
   const [gameOpen, setGameOpen] = useState(false)
-  const [travelSky, setTravelSky] = useState(false)
+  const [travel, setTravel] = useState<{ destination: GameWorldId; effect: TravelEffect } | null>(null)
   const [viewport, setViewport] = useState({ w: 0, h: 0 })
 
   const artifactsFound = ARTIFACTS.filter((achievement) =>
@@ -69,11 +68,14 @@ export function Portfolio() {
   const travelTo = useCallback((id: GameWorldId) => {
     setGameOpen(false)
     setMapOpen(false)
-    // The cloud crossing belongs to the portfolio -> minigame direction only.
-    if (!gameWorld && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      pendingWorld.current = id
-      setTravelSky(true)
-      return
+    if (id !== gameWorld) {
+      const effect = id === 'nether' || id === 'flight'
+        ? id
+        : !gameWorld && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'sky' : null
+      if (effect) {
+        setTravel({ destination: id, effect })
+        return
+      }
     }
     setGameWorld(id)
   }, [gameWorld])
@@ -85,12 +87,12 @@ export function Portfolio() {
   }, [])
 
   useLayoutEffect(() => {
-    if (portfolioRef.current) portfolioRef.current.inert = Boolean(gameWorld) || travelSky
-    if (!gameWorld && !travelSky && restoreMapFocus.current) {
+    if (portfolioRef.current) portfolioRef.current.inert = Boolean(gameWorld || travel)
+    if (!gameWorld && !travel && restoreMapFocus.current) {
       restoreMapFocus.current = false
       mapButton.current?.focus({ preventScroll: true })
     }
-  }, [gameWorld, travelSky])
+  }, [gameWorld, travel])
 
   useEffect(() => {
     for (const source of ['/img/worlds/sky.webp', '/img/worlds/cloud.webp']) {
@@ -147,8 +149,8 @@ export function Portfolio() {
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
       if (target?.isContentEditable) return
       if (!entered || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
-      if (document.querySelector('.sky-descent')) return
-      if (document.querySelector('[data-entering-mine="true"], [data-entering-passage="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]')) return
+      if (travel) return
+      if (document.querySelector('[data-entering-fishing="true"], [data-entering-mine="true"], [data-entering-passage="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]')) return
       if (gameOpen) return
 
       const key = event.key.toLowerCase()
@@ -188,7 +190,7 @@ export function Portfolio() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [active, bookOpen, closeBook, closeMap, entered, gameOpen, gameWorld, goTo, leaveWorld, mapOpen, openBook, openMap])
+  }, [active, bookOpen, closeBook, closeMap, entered, gameOpen, gameWorld, goTo, leaveWorld, mapOpen, openBook, openMap, travel])
 
   useEffect(() => {
     const update = () => setViewport({ w: window.innerWidth, h: window.innerHeight })
@@ -225,12 +227,7 @@ export function Portfolio() {
         />
       )}
 
-      {travelSky && <SkyDescent atEntry onCovered={() => {
-        const id = pendingWorld.current
-        if (!id) return
-        pendingWorld.current = null
-        setGameWorld(id)
-      }} onFinish={() => setTravelSky(false)} />}
+      {travel && <WorldTravel effect={travel.effect} ready={gameWorld === travel.destination} onCovered={() => setGameWorld(travel.destination)} onFinish={() => setTravel(null)} />}
 
       <div ref={portfolioRef}>
         <div className="world" ref={worldRef} onScroll={onScroll}>
@@ -267,7 +264,7 @@ export function Portfolio() {
         <GameWorld
           key={gameWorld}
           id={gameWorld}
-          covered={gameOpen || bookOpen || travelSky}
+          covered={gameOpen || bookOpen || Boolean(travel)}
           mapOpen={mapOpen}
           hasWardenRod={fishingState.rods.includes('warden')}
           soulFlame={netherState.soulFlame}

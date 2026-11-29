@@ -114,8 +114,7 @@
 .game-world .music { position: absolute; }
 /* An opaque first frame prevents a destination flash. Clouds cover the cut;
    the destination then appears through the haze, before its controls arrive. */
-.sky-descent { position: absolute; z-index: 52; inset: 0; overflow: hidden; pointer-events: auto; background: #86bfd9; animation: sky-reveal 2200ms linear both; }
-.sky-descent--entry { position: fixed; z-index: 101; animation-name: sky-entry; }
+.sky-descent { position: fixed; z-index: 101; inset: 0; overflow: hidden; pointer-events: auto; background: #86bfd9; animation: sky-entry 2200ms linear both; }
 .sky-descent__view { position: absolute; inset: -12%; background: #7dbbdd; animation: sky-dive 2200ms cubic-bezier(.42, .05, .24, 1) both; }
 .sky-descent__view img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .sky-descent__sun { position: absolute; inset: 0; background: radial-gradient(ellipse at 77% 23%, #ffe3a63d, transparent 37%); }
@@ -140,7 +139,6 @@
 .sky-descent__wind i:nth-child(10) { left: 92%; height: 37dvh; --wind-angle: -14deg; animation-delay: 520ms; }
 .sky-descent__wind i:nth-child(11) { left: 98%; --wind-angle: -15deg; animation-delay: 590ms; }
 .sky-descent__wind i:nth-child(12) { left: 67%; width: 1px; --wind-angle: -5deg; animation-delay: 750ms; }
-@keyframes sky-reveal { 0%, 52% { opacity: 1; } 65% { opacity: .96; } 82% { opacity: .52; } 100% { opacity: 0; } }
 @keyframes sky-entry { 0% { opacity: 0; } 12%, 52% { opacity: 1; } 65% { opacity: .96; } 82% { opacity: .52; } 100% { opacity: 0; } }
 @keyframes sky-dive { 0%, 12% { transform: translate3d(0, 4%, 0) scale(1.02); } 65% { transform: translate3d(0, -13%, 0) scale(1.15); } 100% { transform: translate3d(0, -24%, 0) scale(1.3); } }
 @keyframes cloud-pass { 0%, 12% { transform: translate3d(0, 14vh, 0) scale(1); } 100% { transform: translate3d(var(--cloud-drift, -12%), -125vh, 0) scale(1.45); } }
@@ -152,7 +150,7 @@
   .game-world__arrival { align-self: end; margin: 0 24px 11dvh; padding: 0; }
   .game-world__arrival h2 { max-width: 12ch; font-size: clamp(2rem, 8vw, 3.5rem); }
   .game-world__art { object-position: 72% center; }
-  .game-world[data-destination="fishing"] .game-world__art { object-position: 85% center; }
+  .game-world[data-destination="fishing"] .game-world__art { object-position: 65% center; }
   .game-world__shade { background: linear-gradient(0deg, #050d18dd, #07142380 23%, transparent 64%, #09121d22); }
   .game-map { width: min(580px, calc(100vw - 24px)); }
   .game-map__head { gap: 10px; padding: 8px 6px 15px; }
@@ -221,7 +219,7 @@
   pointer-events: none;
 }
 .passage-entry-veil { position: absolute; inset: 0; z-index: 50; background: #060d13; animation: passage-entry-dark var(--passage-entry-ms, 10000ms) ease-in both; }
-.game-world:is([data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .music) {
+.game-world:is([data-entering-fishing="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .music) {
   opacity: 0;
   transition: opacity 180ms ease-out;
   pointer-events: none;
@@ -256,5 +254,5 @@
   .mine-entry-veil, .passage-entry-veil, .furnace-entry-veil, .flight-entry-veil, .cave-overlay { animation: none; }
   .game-world[data-entering-mine="true"] :is(.game-world__arrival, .game-world__controls, .music) { transition: none; }
   .game-world[data-entering-passage="true"] :is(.game-world__arrival, .game-world__controls, .music) { transition: none; }
-  .game-world:is([data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .music) { transition: none; }
+  .game-world:is([data-entering-fishing="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .music) { transition: none; }
 }

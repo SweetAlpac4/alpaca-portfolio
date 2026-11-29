@@ -8,6 +8,7 @@ export const SKY_ART = '/img/worlds/sky.webp'
 export const FURNACE_ENTRY_MS = 2650
 export const NETHER_ENTRY_MS = 2800
 export const FLIGHT_ENTRY_MS = 8400
+export const FISHING_ENTRY_MS = 1850
 export type WorldId = 'fishing' | 'cave' | 'silent-steps' | 'furnace' | 'nether' | 'flight'
 export type WorldFlags = { hasWardenRod?: boolean; soulFlame?: boolean; dragonReturns?: boolean; timePhase?: FishingTimePhase }
 type Ctx = CanvasRenderingContext2D
@@ -266,9 +267,25 @@ function dock(c: Ctx) {
   rect(c, '#a6b2a6', 507, 283, 12, 2)
   rect(c, '#33474c', 510, 282, 6, 2)
 }
-function fishingSteve(c: Ctx, t: number, phase: FishingTimePhase, warden: boolean) {
+function fishingSteve(c: Ctx, t: number, phase: FishingTimePhase, warden: boolean, cast: number | null) {
   const breathe = Math.round(Math.sin(t * 1.7) * .55), bob = Math.round(Math.sin(t * 2))
-  const tip: Point = [404, 201 + breathe], hand: Point = [435, 243 + breathe]
+  let tip: Point = [404, 201 + breathe], hand: Point = [435, 243 + breathe]
+  let bobber: Point = [385, 255 + bob]
+  const release = .58, landing = 1.16
+  if (cast !== null) {
+    const windup = Math.min(1, cast / .36)
+    const swing = Math.max(0, Math.min(1, (cast - .36) / (release - .36)))
+    const followThrough = Math.max(0, Math.min(1, (cast - release) / .45))
+    const angle = -2.2 + 1.12 * windup - 1.79 * swing + .30 * followThrough
+    hand = [435 + 5 * windup - 12 * swing, 243 - 4 * swing]
+    tip = [hand[0] + 52 * Math.cos(angle), hand[1] + 52 * Math.sin(angle)]
+    if (cast < release) {
+      bobber = [385 + (tip[0] - 385) * windup, 255 + (tip[1] + 8 - 255) * windup]
+    } else {
+      const flight = Math.min(1, (cast - release) / (landing - release))
+      bobber = [378 - 32 * flight, 233 + 25 * flight - 39 * 4 * flight * (1 - flight)]
+    }
+  }
   // Steve's dark hair, blue eyes, turquoise shirt and indigo trousers.
   poly(c, '#182d344d', [[435, 262], [456, 259], [468, 266], [443, 271]])
   rect(c, '#3d3e83', 444, 247, 6, 15)
@@ -288,23 +305,35 @@ function fishingSteve(c: Ctx, t: number, phase: FishingTimePhase, warden: boolea
   rect(c, '#576b9a', 443, 221 + breathe, 1, 2)
   rect(c, '#a87a59', 440, 224 + breathe, 3, 2)
   rect(c, '#694735', 443, 227 + breathe, 6, 2)
-  rect(c, '#359da1', 438, 232 + breathe, 5, 9)
-  rect(c, '#a87d5b', 438, 240 + breathe, 5, 5)
-  rect(c, '#c39670', 432, 241 + breathe, 10, 4)
+  if (cast === null) {
+    rect(c, '#359da1', 438, 232 + breathe, 5, 9)
+    rect(c, '#a87d5b', 438, 240 + breathe, 5, 5)
+    rect(c, '#c39670', 432, 241 + breathe, 10, 4)
+  } else {
+    pixelLine(c, '#359da1', [443, 233 + breathe], [439, 237], 5)
+    pixelLine(c, '#c39670', [439, 237], hand, 4)
+  }
   // One continuous rod and line connect his hand to the bobber.
   pixelLine(c, warden ? '#25464c' : '#5d4330', hand, tip, 2)
-  pixelLine(c, warden ? '#85beb2' : '#c5a06a', [434, 241 + breathe], [404, 201 + breathe])
-  rect(c, warden ? '#77b7ac' : '#929787', 432, 241 + breathe, 4, 4)
-  pixelLine(c, '#a9b8b2', tip, [392, 216])
-  pixelLine(c, '#a9b8b2', [392, 216], [386, 237])
-  pixelLine(c, '#a9b8b2', [386, 237], [385, 255 + bob])
-  rect(c, '#b65f51', 384, 256 + bob, 3, 3)
-  rect(c, '#f0ddad', 384, 254 + bob, 3, 2)
+  pixelLine(c, warden ? '#85beb2' : '#c5a06a', [hand[0] - 1, hand[1] - 1], tip)
+  rect(c, warden ? '#77b7ac' : '#929787', hand[0] - 3, hand[1] - 2, 4, 4)
+  const slack: Point = cast === null ? [392, 216] : [(tip[0] + bobber[0]) / 2, (tip[1] + bobber[1]) / 2 + 4]
+  pixelLine(c, '#a9b8b2', tip, slack)
+  pixelLine(c, '#a9b8b2', slack, bobber)
+  rect(c, '#b65f51', bobber[0] - 1, bobber[1] + 1, 3, 3)
+  rect(c, '#f0ddad', bobber[0] - 1, bobber[1] - 1, 3, 2)
   if (phase !== 'day') rect(c, phase === 'night' ? '#14284442' : '#4131521f', 438, 214, 22, 50)
-  c.globalAlpha = .35
-  const radius = 4 + Math.floor(t * 3) % 7
-  rect(c, '#a1bbc0', 386 - radius, 262 + bob, radius * 2, 1)
-  c.globalAlpha = 1
+  if (cast === null || cast >= landing) {
+    const splash = cast === null ? 0 : Math.min(1, (cast - landing) / .65)
+    const radius = cast === null ? 4 + Math.floor(t * 3) % 7 : 5 + splash * 19
+    c.globalAlpha = cast === null ? .35 : .8 * (1 - splash)
+    rect(c, '#a1bbc0', bobber[0] - radius, bobber[1] + 6, radius * 2, 1)
+    if (cast !== null) {
+      rect(c, '#bcdfe0', bobber[0] - 5 - splash * 21, bobber[1] - 2 - 18 * splash * (1 - splash), 2, 2)
+      rect(c, '#bcdfe0', bobber[0] + 4 + splash * 16, bobber[1] - 4 - 26 * splash * (1 - splash), 2, 2)
+    }
+    c.globalAlpha = 1
+  }
 }
 
 function cavern(c: Ctx, deep = false) {
@@ -938,7 +967,7 @@ export function animatePassageEntry(c: Ctx, seconds: number) {
   c.restore()
 }
 
-export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, netherEntryTime: number | null = null) {
+export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, entrySeconds: number | null = null) {
   if (id === 'fishing') {
     const phase = flags.timePhase ?? getTimePhase(), p = LAKE_PALETTES[phase]
     c.save()
@@ -960,7 +989,7 @@ export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, 
     }
     for (let i = 0; i < 28; i++) rect(c, p.light, 426 + Math.sin(t * .7 + i) * (4 + i * .5), 167 + i * 3, 4 + i * .5, 1)
     c.restore()
-    fishingSteve(c, t, phase, Boolean(flags.hasWardenRod))
+    fishingSteve(c, t, phase, Boolean(flags.hasWardenRod), entrySeconds)
     if (phase === 'night' || phase === 'dusk') sparks(c, 10, 320, 100, 58, t * .35, '#ccd6a1', 9)
   } else if (id === 'cave') {
     for (const [x, y] of [[324, 92], [511, 126], [465, 158]]) {
@@ -1005,7 +1034,7 @@ export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, 
       rect(c, '#f3b764', x + 2 + i % 3 * 3, yy, w / 3, 2)
     }
     fire(c, 477, 289, 16, 17, t, flags.soulFlame)
-    brewingSteve(c, netherEntryTime)
+    brewingSteve(c, entrySeconds)
     sparks(c, 75, 277, 480, 196, t * .6, '#ebb173', 26)
     for (let i = 0; i < 3; i++) rect(c, '#d1b2ca', 455 + i * 24, 225 - (t * 5 + i * 3) % 13, 1, 1)
   } else {

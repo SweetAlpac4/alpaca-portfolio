@@ -634,10 +634,10 @@
 }
 
 .loading__logo {
-  font-size: clamp(1.9rem, 6vw, 3.5rem);
-  letter-spacing: 0.09em;
-  color: #e2e2e2;
-  text-shadow: 3px 3px 0 #000, 0 0 26px rgba(255, 255, 255, 0.16);
+  font-size: clamp(1.6rem, 5.4vw, 3.2rem);
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 3px #767676, 0 6px #17120d;
 }
 
 .loading__sub {
@@ -650,7 +650,7 @@
 
 .loading__stage {
   margin-top: 2.6em;
-  min-height: 1.5em;
+  height: 3em;
   font-size: 0.82rem;
   color: #dedee2;
   text-shadow: 1px 1px 0 #000;
@@ -678,9 +678,80 @@
   color: #bdbdc4;
 }
 
+.loading--dimension[data-dimension='nether'] {
+  --loading-accent: #ffb463;
+  background-color: #1b0905;
+  background-image: url('/textures/netherrack.png');
+}
+
+.loading--dimension[data-dimension='flight'] {
+  --loading-accent: #dabaff;
+  background-color: #100e19;
+  background-image: url('/textures/endstone.png');
+}
+
+.loading--dimension[data-dimension='nether']::before {
+  background: radial-gradient(ellipse at 50% 115%, #9e260d91, #19070bdd 70%);
+}
+.loading--dimension[data-dimension='flight']::before {
+  background: radial-gradient(ellipse at 54% 100%, #221738db, #080812f5 76%);
+}
+.loading--dimension::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 3px;
+  height: 3px;
+  pointer-events: none;
+}
+.loading--dimension[data-dimension='nether']::after {
+  box-shadow:
+    8vw 18vh #f47c3c80, 22vw 15vh #d54b4280, 79vw 18vh #ff975290,
+    91vw 29vh #ff803ea0, 7vw 49vh #f3935f90, 88vw 51vh #c95739ad,
+    12vw 68vh 0 1px #ff9c53a0, 26vw 75vh #d74e2b, 53vw 72vh #ff9c5170,
+    79vw 67vh #ff884f90, 89vw 74vh 0 1px #e7633ec0, 5vw 84vh #ff7b3b,
+    20vw 89vh #fbae67d0, 38vw 82vh #f06a31b0, 60vw 87vh 0 1px #ff9b57b0,
+    71vw 78vh #f06a3290, 78vw 91vh #ff9c53c0, 94vw 88vh #fc6030;
+}
+.loading--dimension[data-dimension='flight']::after {
+  box-shadow:
+    7vw 10vh #9b8fcb90, 18vw 23vh #b6a4dfa0, 31vw 14vh #8e81af,
+    43vw 24vh #c8aff6b0, 54vw 10vh #6e6290, 63vw 20vh 0 1px #d5bcf7b0,
+    78vw 12vh #b4a3dc80, 92vw 21vh #d5bcf7c0, 78vw 29vh #8e81af,
+    8vw 49vh #bfa9edb0, 91vw 55vh #b6a4df80, 12vw 72vh #8e81afb0,
+    29vw 77vh 0 1px #b4a3dca0, 48vw 88vh #c8aff680, 58vw 74vh #d5bcf7a0,
+    74vw 79vh #b4a3dca0, 84vw 89vh #b6a4dfa0, 96vw 71vh #d5bcf780;
+}
+.loading--dimension .loading__panel { z-index: 2; width: min(480px, 82vw); }
+.loading--dimension .loading__logo { color: var(--loading-accent); font-size: clamp(2.6rem, 9vw, 4.5rem); text-shadow: 0 3px #151018, 0 6px #0008; }
+.loading--dimension .loading__sub { color: #eee2d6; margin-top: 1.2em; }
+.loading--dimension .loading__bar { margin-top: 2.2em; }
+.loading--dimension .loading__pct { color: var(--loading-accent); margin-top: 1.1em; font-variant-numeric: tabular-nums; }
+.loading--dimension[data-dimension='nether'] .loading__bar {
+  height: 22px;
+  padding: 3px;
+  border: 2px solid #513b35;
+  background: #170c0b;
+  box-shadow: 0 3px #080504, inset 0 2px #050303;
+}
+.loading--dimension[data-dimension='nether'] .loading__fill {
+  background: repeating-linear-gradient(115deg, #ffdc7e 0 7px, #ff9d38 7px 18px, #d84a17 18px 23px, #fa7428 23px 36px);
+  box-shadow: 0 0 15px #f65b2760, inset 0 -3px #b63818;
+}
+.loading--dimension[data-dimension='flight'] .loading__fill {
+  background: linear-gradient(#d7b5ff, #8f58c2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading--dimension .loading__fill { transition: none; }
+}
+
 .loading__tip {
   margin-top: 2.3em;
-  min-height: 2.8em;
+  height: 5.6em;
+  line-height: 1.4;
   font-size: 0.7rem;
   color: #ffe08a;
   text-shadow: 1px 1px 0 #000;
@@ -689,6 +760,16 @@
 .loading__play {
   margin-top: 1.4em;
   min-width: 200px;
+}
+
+.loading__action { height: 80px; }
+.loading__play:active { transform: none; }
+
+@media (max-height: 540px) {
+  .loading__stage { margin-top: 1em; }
+  .loading__tip { margin-top: 1em; height: 3em; }
+  .loading__action { height: 65px; }
+  .loading__meta { font-size: .5rem; }
 }
 
 .loading__meta {
