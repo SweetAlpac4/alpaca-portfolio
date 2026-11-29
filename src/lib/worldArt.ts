@@ -1,3 +1,4 @@
+import { DRAGON_BODY, DRAGON_WING } from './dragonArt'
 import { getTimePhase, type FishingTimePhase } from './fishingTime'
 
 // Hand-drawn canvas art. Coordinates are logical pixels, never image assets.
@@ -6,6 +7,7 @@ export const WORLD_HEIGHT = 360
 export const SKY_ART = '/img/worlds/sky.webp'
 export const FURNACE_ENTRY_MS = 2650
 export const NETHER_ENTRY_MS = 2800
+export const FLIGHT_ENTRY_MS = 8400
 export type WorldId = 'fishing' | 'cave' | 'silent-steps' | 'furnace' | 'nether' | 'flight'
 export type WorldFlags = { hasWardenRod?: boolean; soulFlame?: boolean; dragonReturns?: boolean; timePhase?: FishingTimePhase }
 type Ctx = CanvasRenderingContext2D
@@ -655,6 +657,8 @@ function island(c: Ctx, x: number, y: number, w: number, h: number) {
   rect(c, '#bbadac', x + w * .21, y - 11, w * .47, 2)
   for (let i = 0; i < w / 9; i++) rect(c, '#716478', x + w * .12 + i * 7, y + 9, 3, noise(x + i) * h * .29)
 }
+const END_PILLARS = [[391, 291, 15, 87], [463, 296, 22, 143], [551, 301, 17, 118], [612, 306, 12, 74]] as const
+
 function end(c: Ctx) {
   bands(c, ['#151f37', '#222a46', '#34364f', '#51455d', '#736078', '#9a7e91'])
   for (let i = 0; i < 150; i++) rect(c, i % 7 ? '#81829d' : '#d8bcbc', noise(i + 84) * 640, noise(i + 276) * 208, i % 9 ? 1 : 2, 1)
@@ -663,12 +667,11 @@ function end(c: Ctx) {
   rect(c, '#d5c5c0', 489, 46, 18, 16)
   for (const [x, y, w, h] of [[38, 183, 98, 39], [210, 174, 74, 24], [361, 159, 66, 22], [539, 179, 104, 37], [262, 245, 84, 51]]) island(c, x, y, w, h)
   island(c, 330, 308, 335, 105)
-  for (const [x, y, w, h] of [[391, 291, 15, 87], [463, 296, 22, 143], [551, 301, 17, 118], [612, 306, 12, 74]]) {
+  for (const [x, y, w, h] of END_PILLARS) {
     rect(c, '#25263e', x, y - h, w, h)
     rect(c, '#43405a', x + w * .6, y - h, w * .4, h)
     rect(c, '#786879', x, y - h, w, 2)
     specks(c, ['#3a3651', '#4b415c'], x + 1, y - h + 3, w - 2, h - 3, 28, x)
-    crystal(c, x + w / 2, y - h - 4, 12, '#c39ab7')
   }
   for (const [x, y] of [[359, 317], [416, 329], [589, 330], [620, 333]]) {
     rect(c, '#574861', x, y - 23, 5, 23)
@@ -705,20 +708,110 @@ function sparks(c: Ctx, x: number, y: number, w: number, h: number, t: number, c
   }
   c.globalAlpha = 1
 }
-function dragon(c: Ctx, t: number) {
-  const x = (t * 14 + 200) % 780 - 70, y = 90 + Math.sin(t * .5) * 12
-  const flap = Math.sin(t * 4) * 21
+// Use exactly the minigame's paths, palette and two wing poses.
+function dragon(c: Ctx, t: number, x: number, y: number, facing: -1 | 1) {
   c.save()
   c.translate(Math.round(x), Math.round(y))
-  poly(c, '#29263e', [[-21, 4], [-43, -2], [-57, 0], [-43, 3], [-22, 9], [7, 9], [12, 5], [7, 1]])
-  poly(c, '#373049', [[-14, 3], [-37, -18 - flap], [-15, -11 - flap], [4, -1], [10, 5]])
-  poly(c, '#53425f', [[-14, 3], [-32, -14 - flap], [-13, -8 - flap], [4, 0]])
-  poly(c, '#211f35', [[-8, 7], [-25, 24 + flap * .3], [-9, 15 + flap * .3], [7, 7]])
-  rect(c, '#30283e', 5, -1, 15, 8)
-  rect(c, '#30283e', 17, 3, 10, 5)
-  rect(c, '#b792b0', 9, -4, 2, 4)
-  rect(c, '#d09abd', 15, 1, 3, 2)
-  rect(c, '#29263e', -14, 10, 3, 5)
+  // Match the sprite's proportions across the 640px world and 400px game.
+  c.scale(facing * 1.6, 1.6)
+  for (const { fill, d } of DRAGON_BODY) {
+    c.fillStyle = fill
+    c.fill(new Path2D(d))
+  }
+  if (Math.floor(t * 4) % 2 === 1) {
+    c.translate(0, 2)
+    c.scale(1, -.56)
+  }
+  for (const { fill, d } of DRAGON_WING) {
+    c.fillStyle = fill
+    c.fill(new Path2D(d))
+  }
+  c.restore()
+}
+
+function endCrystal(c: Ctx, x: number, y: number, t: number, reveal: number) {
+  const float = Math.round(Math.sin(t * 2) * 2)
+  const cy = y - 12 + float
+  c.save()
+  c.globalAlpha = reveal
+  rect(c, '#302737', x - 9, y, 18, 3)
+  rect(c, '#8d7b95', x - 7, y, 14, 1)
+  c.globalAlpha = reveal * .12
+  rect(c, '#c25dff', x - 13, cy - 12, 26, 24)
+  c.globalAlpha = reveal
+  const width = 6 + Math.abs(Math.sin(t * 1.6)) * 3
+  const cage: Point[] = [[x, cy - 11], [x + width, cy], [x, cy + 11], [x - width, cy]]
+  for (let i = 0; i < 4; i++) pixelLine(c, i < 2 ? '#f5d4f5' : '#8c729c', cage[i], cage[(i + 1) % 4])
+  rect(c, '#803387', x - 4, cy - 5, 8, 10)
+  rect(c, '#dd6cce', x - 3, cy - 4, 6, 7)
+  rect(c, '#ffe0f4', x - 2, cy - 3, 3, 3)
+  c.restore()
+}
+
+// Crystals call into the sky; the dragon descends through the returning light.
+// Pure drawing, so cancelling or replaying an entrance never changes progress.
+export function animateFlightEntry(c: Ctx, seconds: number, skyTop = 0) {
+  const t = Math.max(0, Math.min(FLIGHT_ENTRY_MS / 1000, seconds))
+  const ramp = (start: number, duration: number) => Math.max(0, Math.min(1, (t - start) / duration))
+  const cx = 453, cy = 95
+  const charge = ramp(2.05, .85) * (1 - ramp(3.65, .65))
+  c.save()
+  END_PILLARS.forEach(([x, y, w, h], i) => {
+    const reveal = ramp(.25 + i * .5, .3)
+    if (reveal === 0) return
+    const px = x + w / 2, py = y - h - 3
+    endCrystal(c, px, py, t + i, reveal)
+    if (charge > 0) {
+      const source: Point = [px, py - 12 + Math.round(Math.sin((t + i) * 2) * 2)]
+      const reach = ramp(2.05, .75)
+      const target: Point = [source[0] + (cx - source[0]) * reach, source[1] + (skyTop - 12 - source[1]) * reach]
+      c.globalAlpha = charge * .12
+      pixelLine(c, '#bd66ee', source, target, 6)
+      c.globalAlpha = charge * .6
+      pixelLine(c, '#ca8aee', source, target, 2)
+      c.globalAlpha = charge
+      pixelLine(c, '#ffe3ff', source, target)
+      for (let p = 0; p < 5; p++) {
+        const flow = ((t - 2.05) * .8 + p / 5) % 1
+        rect(c, '#fff0ff', source[0] + (target[0] - source[0]) * flow, source[1] + (target[1] - source[1]) * flow, 2, 2)
+      }
+      c.globalAlpha = 1
+    }
+  })
+  const skyLight = ramp(2.65, .55) * (1 - ramp(4.65, .7))
+  if (skyLight > 0) {
+    // Broad, stepped light at the top edge makes the source feel overhead.
+    // skyTop includes the extra sky in the phone camera, not just logical y=0.
+    for (let layer = 0; layer < 4; layer++) {
+      c.globalAlpha = skyLight * (.035 + layer * .025)
+      rect(c, '#d9baff', cx - 60 + layer * 12, skyTop, 120 - layer * 24, 36 - layer * 7)
+    }
+    const reach = ramp(2.9, 1.2)
+    const bottom = skyTop + (cy + 25 - skyTop) * reach
+    c.globalAlpha = skyLight * .07
+    poly(c, '#c58cff', [[cx - 20, skyTop], [cx + 20, skyTop], [cx + 42, bottom], [cx - 42, bottom]])
+    c.globalAlpha = skyLight * .13
+    rect(c, '#e3c5ff', cx - 5, skyTop, 10, bottom - skyTop)
+    c.globalAlpha = skyLight * .24
+    rect(c, '#fff1ff', cx - 1, skyTop, 2, bottom - skyTop)
+    for (let i = 0; i < 24; i++) {
+      const fall = ((t - 2.65) * .5 + noise(i + 72)) % 1
+      c.globalAlpha = skyLight * Math.sin(fall * Math.PI) * .7
+      rect(c, i % 3 ? '#d0a1fa' : '#ffe8ff', cx - 28 + noise(i + 29) * 56, skyTop + fall * (bottom - skyTop), 2, i % 3 ? 2 : 4)
+    }
+  }
+  if (t >= 3.25) {
+    const descent = ramp(3.25, 1.65)
+    const glide = 1 - Math.pow(1 - descent, 3)
+    const travel = ramp(5.05, 2.65) * Math.PI * 2
+    const x = cx - 24 * (1 - glide) + Math.sin(travel) * 55
+    const y = skyTop - 65 + (cy - skyTop + 65) * glide + Math.sin(travel * 2) * 3
+    // Enter from above the viewport at full opacity; never materialize midair.
+    // Keep the side profile for both the descent and the left/right flight.
+    const facing = Math.cos(travel) >= 0 ? 1 : -1
+    c.globalAlpha = 1
+    dragon(c, t, x, y, facing)
+  }
   c.restore()
 }
 // The passage cinematic is timed to the audio files in /public/audio:
@@ -921,7 +1014,6 @@ export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, 
     }
     c.globalAlpha = 1
     sparks(c, 383, 294, 249, 200, t * .24, flags.dragonReturns ? '#ebd7a9' : '#bba2c9', 22)
-    dragon(c, t)
   }
 }
 

@@ -983,7 +983,7 @@
 
   .credits__actions {
     left: 10px;
-    top: 10px;
+    top: max(72px, calc(env(safe-area-inset-top) + 58px));
     bottom: auto;
   }
 }
@@ -1019,5 +1019,5 @@
     overscroll-behavior-y: auto;
   }
   .music { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px); right: max(8px, env(safe-area-inset-right)); }
-  .credits__actions { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
+  .credits__actions { top: max(72px, calc(env(safe-area-inset-top) + 58px)); left: max(8px, env(safe-area-inset-left)); }
 }

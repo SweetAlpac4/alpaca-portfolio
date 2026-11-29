@@ -2,7 +2,7 @@
 .game-map-toggle {
   position: fixed;
   z-index: 46;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  top: max(8px, env(safe-area-inset-top));
   left: max(14px, env(safe-area-inset-left));
   display: inline-flex;
   align-items: center;
@@ -12,6 +12,23 @@
   color: #ecddb2;
   background: #29261e;
   box-shadow: inset 2px 2px #776649, inset -2px -2px #14110b;
+}
+
+.game-map-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+  border: 1px solid #f4d782;
+  box-shadow: 0 0 8px #e9c46a80, 0 0 20px #e9c46a40;
+  animation: map-invitation 2.8s ease-in-out infinite;
+}
+@keyframes map-invitation {
+  0%, 100% { opacity: .25; }
+  50% { opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-map-toggle::after { animation: none; opacity: .65; }
 }
 
 .map-glyph { display: inline-flex; flex: 0 0 auto; width: 25px; height: 20px; filter: drop-shadow(1px 2px 0 #221b14); }
@@ -83,8 +100,9 @@
 .game-world__terrain { z-index: -3; }
 .game-world__art { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 65% center; image-rendering: pixelated; }
 .game-world__shade { z-index: -2; background: linear-gradient(90deg, #060e18bb, #07101b36 48%, transparent 75%), linear-gradient(0deg, #080c1680, transparent 24%, transparent 83%, #090f1d30); }
-.game-world__controls { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); left: max(18px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.game-world__controls { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); left: max(18px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .game-world__controls button { min-height: 44px; }
+.game-world__controls > button:first-child { position: absolute; left: 0; top: 58px; }
 .game-world__book { width: 44px; padding: 7px; }
 .game-world__book svg, .game-world__play svg { width: 25px; height: 25px; }
 .game-world__arrival { width: min(570px, 85%); margin-inline-start: clamp(22px, 7vw, 120px); padding-block: 72px; }
@@ -157,8 +175,7 @@
   .game-map__stop button:is(:hover, :focus-visible, [aria-current]) { transform: none; }
 }
 @media (max-width: 520px) {
-  .game-map-toggle { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 57px); }
-  .game-world .game-map-toggle, .game-world .music { bottom: max(10px, env(safe-area-inset-bottom)); }
+  .game-world .music { bottom: max(10px, env(safe-area-inset-bottom)); }
   .game-world__controls { left: 12px; right: 12px; }
 }
 @media (max-height: 500px) and (min-width: 600px) {
@@ -204,12 +221,17 @@
   pointer-events: none;
 }
 .passage-entry-veil { position: absolute; inset: 0; z-index: 50; background: #060d13; animation: passage-entry-dark var(--passage-entry-ms, 10000ms) ease-in both; }
-.game-world:is([data-entering-furnace="true"], [data-entering-nether="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) {
+.game-world:is([data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) {
   opacity: 0;
   transition: opacity 180ms ease-out;
   pointer-events: none;
 }
 .furnace-entry-veil { position: absolute; inset: 0; z-index: 50; background: #080f17; animation: furnace-entry-dark var(--furnace-entry-ms, 2650ms) ease-in both; }
+.flight-entry-veil { position: absolute; inset: 0; z-index: 50; background: #100d1d; animation: flight-entry-dark var(--flight-entry-ms, 8400ms) ease-in both; }
+@keyframes flight-entry-dark {
+  0%, 93% { opacity: 0; }
+  100% { opacity: 1; }
+}
 @keyframes furnace-entry-dark {
   0%, 94% { opacity: 0; }
   100% { opacity: 1; }
@@ -231,8 +253,8 @@
 @keyframes cave-panel-arrival { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .game-world[data-entering-mine="true"] .game-world__terrain,
-  .mine-entry-veil, .passage-entry-veil, .furnace-entry-veil, .cave-overlay { animation: none; }
+  .mine-entry-veil, .passage-entry-veil, .furnace-entry-veil, .flight-entry-veil, .cave-overlay { animation: none; }
   .game-world[data-entering-mine="true"] :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
   .game-world[data-entering-passage="true"] :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
-  .game-world:is([data-entering-furnace="true"], [data-entering-nether="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
+  .game-world:is([data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
 }

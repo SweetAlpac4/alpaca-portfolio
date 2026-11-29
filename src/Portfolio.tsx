@@ -148,7 +148,7 @@ export function Portfolio() {
       if (target?.isContentEditable) return
       if (!entered || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (document.querySelector('.sky-descent')) return
-      if (document.querySelector('[data-entering-mine="true"], [data-entering-passage="true"], [data-entering-furnace="true"], [data-entering-nether="true"]')) return
+      if (document.querySelector('[data-entering-mine="true"], [data-entering-passage="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]')) return
       if (gameOpen) return
 
       const key = event.key.toLowerCase()
