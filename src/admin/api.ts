@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { compressImage } from '../lib/imageCompression'
 import { MEDIA_BUCKET, supabase } from '../lib/supabase'
 
 export type AdminRow = Record<string, unknown>
@@ -13,7 +14,7 @@ export async function fetchTable(
   order: string | null = 'sort_order',
 ): Promise<AdminRow[]> {
   let request = client().from(table).select('*')
-  if (order) request = request.order(order, { ascending: true })
+  if (order) request = request.order(order, { ascending: true }).order('id', { ascending: true })
   const { data, error } = await request
   if (error) throw error
   return (data ?? []) as AdminRow[]
@@ -48,15 +49,17 @@ export async function reorderRows(
   from: number,
   to: number,
 ): Promise<void> {
-  if (to < 0 || to >= rows.length) return
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= rows.length || to < 0 || to >= rows.length || from === to) return
   const next = [...rows]
   const [moved] = next.splice(from, 1)
   next.splice(to, 0, moved)
-  await Promise.all(
-    next.map((row, index) =>
-      upsertRow(table, { id: row.id, sort_order: index }),
-    ),
-  )
+  const { error } = await client().rpc('reorder_portfolio_rows', {
+    entity: table,
+    ordered_ids: next.map(row => row.id),
+    expected_ids: rows.map(row => row.id),
+  })
+  if (error?.code === 'PGRST202') throw new Error('Reordering needs the atomic_admin_reorder database migration. No rows were changed.')
+  if (error) throw error
 }
 
 export async function fetchSettingsMap(): Promise<Record<string, unknown>> {
@@ -74,29 +77,6 @@ export async function saveSetting(key: string, value: unknown): Promise<void> {
     .from('settings')
     .upsert({ key, value }, { onConflict: 'key' })
   if (error) throw error
-}
-
-async function compressImage(
-  file: File,
-  maxSize = 1600,
-  quality = 0.82,
-): Promise<Blob> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('Canvas is not available')
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) =>
-        blob ? resolve(blob) : reject(new Error('Image compression failed')),
-      'image/webp',
-      quality,
-    )
-  })
 }
 
 export async function uploadImage(file: File, folder: string): Promise<string> {

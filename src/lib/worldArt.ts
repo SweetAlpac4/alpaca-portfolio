@@ -4,6 +4,8 @@ import { getTimePhase, type FishingTimePhase } from './fishingTime'
 export const WORLD_WIDTH = 640
 export const WORLD_HEIGHT = 360
 export const SKY_ART = '/img/worlds/sky.webp'
+export const FURNACE_ENTRY_MS = 2650
+export const NETHER_ENTRY_MS = 2800
 export type WorldId = 'fishing' | 'cave' | 'silent-steps' | 'furnace' | 'nether' | 'flight'
 export type WorldFlags = { hasWardenRod?: boolean; soulFlame?: boolean; dragonReturns?: boolean; timePhase?: FishingTimePhase }
 type Ctx = CanvasRenderingContext2D
@@ -410,6 +412,8 @@ function forge(c: Ctx) {
   rect(c, '#51636a', 313, 97, 251, 9)
   rect(c, '#23323d', 356, 158, 163, 105)
   rect(c, '#101f2b', 366, 167, 143, 93)
+  // Cold charcoal until the player starts the furnace.
+  for (let i = 0; i < 18; i++) rect(c, i % 3 ? '#1c2b32' : '#2b3c42', 372 + i * 7, 251 + i % 2 * 3, 8, 6)
   rect(c, '#466368', 353, 157, 169, 4)
   rect(c, '#88a398', 355, 261, 164, 4)
   rect(c, '#2a3c47', 347, 265, 181, 13)
@@ -428,12 +432,176 @@ function forge(c: Ctx) {
   rect(c, '#a48d64', 528, 286, 103, 3)
   for (const x of [540, 611]) rect(c, '#4a4039', x, 296, 8, 64)
   for (let i = 0; i < 4; i++) { rect(c, '#667d83', 555 + i * 12, 277 - i % 2 * 6, 16, 7); rect(c, '#afc2b6', 555 + i * 12, 277 - i % 2 * 6, 16, 2) }
+  c.save()
+  c.translate(65, 0)
   crate(c, 297, 306, 58, 54)
   poly(c, '#172631', [[279, 281], [359, 281], [376, 286], [363, 293], [345, 294], [339, 308], [352, 311], [352, 317], [302, 317], [302, 312], [315, 307], [309, 295], [289, 292]])
   rect(c, '#8b9a9b', 280, 280, 80, 3)
   rect(c, '#53666f', 303, 285, 42, 6)
+  c.restore()
   for (const [x, y, h] of [[604, 265, 12], [617, 264, 17], [240, 274, 19]]) crystal(c, x, y, h)
 }
+// Keep the original small side-view sprite aligned with its work surface.
+function workshopSteve(c: Ctx, x: number, feet: number, facing: 1 | -1, hand: Point) {
+  c.save()
+  c.translate(x, feet)
+  c.scale(facing, 1)
+  rect(c, '#28232d', -14, -3, 29, 4)
+  rect(c, '#494378', -9, -27, 9, 26)
+  rect(c, '#39365f', 1, -27, 9, 26)
+  rect(c, '#555084', -8, -25, 2, 13)
+  rect(c, '#45416f', 2, -13, 3, 9)
+  rect(c, '#35303d', -9, -4, 12, 4)
+  rect(c, '#292735', 2, -4, 12, 4)
+  rect(c, '#286e79', -12, -54, 23, 28)
+  rect(c, '#39969a', -2, -54, 13, 26)
+  rect(c, '#1c596b', -12, -51, 6, 22)
+  rect(c, '#33888f', 0, -40, 2, 11)
+  rect(c, '#47a0a0', 2, -52, 5, 2)
+  rect(c, '#246573', -14, -51, 7, 11)
+  rect(c, '#9f7054', -14, -40, 6, 15)
+  rect(c, '#b48461', -13, -38, 2, 10)
+  rect(c, '#a27253', -3, -59, 8, 7)
+  rect(c, '#b17d58', -10, -78, 21, 22)
+  rect(c, '#cd9b70', -3, -72, 14, 13)
+  rect(c, '#85513b', -10, -73, 7, 16)
+  rect(c, '#382a26', -11, -80, 23, 7)
+  rect(c, '#4d3529', -11, -75, 8, 11)
+  rect(c, '#5d402e', -8, -78, 5, 2)
+  rect(c, '#493127', 4, -79, 4, 2)
+  rect(c, '#e1d6b8', 4, -69, 6, 3)
+  rect(c, '#59648a', 8, -68, 2, 2)
+  rect(c, '#b8845c', 9, -64, 4, 3)
+  rect(c, '#6b4835', 1, -60, 10, 4)
+  const hx = (hand[0] - x) * facing, hy = hand[1] - feet
+  const elbow: Point = [Math.round((4 + hx) / 2), Math.round((-48 + hy) / 2 + 4)]
+  pixelLine(c, '#329397', [4, -48], elbow, 6)
+  pixelLine(c, '#b48260', elbow, [hx, hy], 5)
+  pixelLine(c, '#ce9c73', elbow, [hx, hy], 2)
+  rect(c, '#c8956a', hx, hy, 5, 5)
+  c.restore()
+}
+
+// Two deliberate hammer blows; the impact times also drive the sparks.
+const FORGE_IMPACTS = [1.12, 1.92]
+function forgeSteve(c: Ctx, seconds: number | null) {
+  const rest = [439, 292, 431, 310]
+  const raised = [447, 252, 449, 232]
+  const strike = [435, 269, 419, 274]
+  const poses = [
+    { at: 0, points: rest }, { at: .35, points: rest },
+    { at: .9, points: raised }, { at: FORGE_IMPACTS[0], points: strike },
+    { at: 1.24, points: strike }, { at: 1.7, points: raised },
+    { at: FORGE_IMPACTS[1], points: strike }, { at: 2.05, points: strike },
+    { at: 2.4, points: rest },
+  ]
+  const t = seconds ?? 0
+  const next = poses.findIndex(pose => pose.at > t)
+  const end = poses[next < 0 ? poses.length - 1 : next]
+  const start = poses[Math.max(0, next < 0 ? poses.length - 1 : next - 1)]
+  const progress = end.at === start.at ? 1 : (t - start.at) / (end.at - start.at)
+  const [hx, hy, hammerX, hammerY] = start.points.map((value, i) => Math.round(value + (end.points[i] - value) * progress))
+
+  workshopSteve(c, 453, 331, -1, [hx + 4, hy])
+  pixelLine(c, '#694c37', [hx + 4, hy + 4], [hammerX, hammerY], 3)
+  pixelLine(c, '#aa8350', [hx + 4, hy + 3], [hammerX, hammerY], 1)
+  rect(c, '#1a2a32', hammerX - 7, hammerY - 4, 15, 9)
+  rect(c, '#788c8e', hammerX - 7, hammerY - 4, 15, 3)
+  rect(c, '#4b636d', hammerX - 6, hammerY - 1, 13, 5)
+  rect(c, '#a4b5ad', hammerX - 7, hammerY - 3, 3, 5)
+}
+
+function forgeFire(c: Ctx, seconds: number) {
+  const growth = Math.min(1, Math.max(0, (seconds - .08) / .45))
+  if (!growth) return
+  const frame = Math.floor(seconds * 9)
+  const colors = ['#245963', '#32818a', '#56b0af', '#90d6c2', '#d5efcf']
+  // Every flame cell is a square. Uneven shelves and gaps replace tapered tips.
+  for (let col = 0; col < 26; col++) {
+    const height = Math.round(growth * (5 + noise(Math.floor(col / 2) + 104) * 7 + Math.sin(frame * .7 + col * 1.2) * 2))
+    for (let row = 0; row < height; row++) {
+      const patch = noise(col * 43 + row * 7 + frame * 3)
+      if (row > 3 && row > height - 3 && patch < .2) continue
+      const heat = Math.min(4, Math.max(0, Math.floor(4 - row / Math.max(1, height) * 4 + patch * 1.5)))
+      rect(c, colors[heat], 373 + col * 5, 254 - row * 5, 5, 5)
+    }
+  }
+  rect(c, '#22343e', 366, 258, 143, 3)
+}
+
+export function animateFurnaceEntry(c: Ctx, seconds: number) {
+  const t = Math.max(0, Math.min(FURNACE_ENTRY_MS / 1000, seconds))
+  forgeFire(c, t)
+  // A small billet sits exactly where the hammer meets the anvil face.
+  rect(c, '#598f91', 410, 277, 18, 3)
+  forgeSteve(c, t)
+  for (const hit of FORGE_IMPACTS) {
+    const age = t - hit
+    if (age < 0 || age > .42) continue
+    c.save()
+    c.globalAlpha = 1 - age / .42
+    for (let i = 0; i < 15; i++) {
+      const speed = 25 + noise(i + 10) * 65
+      const vx = (noise(i + 30) - .5) * 150
+      const x = 419 + vx * age
+      const y = 277 - speed * age + 125 * age * age
+      rect(c, i % 3 ? '#edc477' : '#fff0b4', x, y, i % 4 ? 2 : 3, 2)
+    }
+    c.restore()
+  }
+}
+function brewingSteve(c: Ctx, seconds: number | null) {
+  const t = Math.min(NETHER_ENTRY_MS / 1000, seconds ?? 0)
+  const ramp = (start: number, duration: number) => Math.max(0, Math.min(1, (t - start) / duration))
+  const reach = ramp(.25, .55)
+  const stirring = t >= 1.2 && t < 2.2
+  const finish = ramp(2.2, .3)
+  const angle = (t - 1.2) * Math.PI * 5
+  let hand: Point = [419 + reach * 18, 268 - reach * 39]
+  if (stirring) hand = [438 + Math.cos(angle) * 3, 231 + Math.sin(angle)]
+  if (t >= 2.2) hand = [438 - finish * 9, 231 - finish * 9]
+  hand = hand.map(Math.round) as Point
+
+  // A small mixing bowl on the existing worktop, beside the brewing stand.
+  rect(c, '#242b33', 431, 239, 24, 11)
+  rect(c, '#58646a', 430, 236, 26, 4)
+  rect(c, '#90a19b', 431, 236, 24, 1)
+  rect(c, t >= 1.05 ? '#b77fc1' : '#699b96', 434, 237, 18, 3)
+  rect(c, '#36444c', 433, 247, 20, 3)
+  rect(c, '#718183', 433, 241, 3, 5)
+
+  workshopSteve(c, 411, 297, 1, hand)
+  if (seconds !== null && t >= .4 && t < .95) {
+    rect(c, '#9a493b', hand[0] + 2, hand[1] - 4, 6, 5)
+    rect(c, '#df9560', hand[0] + 3, hand[1] - 4, 3, 2)
+  }
+  if (t >= .95 && t < 1.2) {
+    const drop = ramp(.95, .25)
+    for (let i = 0; i < 4; i++) rect(c, i % 2 ? '#d48762' : '#9d4f45', 439 + i % 2 * 3, 232 + drop * 4 + i, 2, 2)
+  }
+  if (stirring) {
+    pixelLine(c, '#785137', hand, [442 + Math.cos(angle) * 4, 239], 2)
+    rect(c, '#dfb5d7', 438 + Math.cos(angle) * 3, 238, 6, 1)
+  }
+  if (t >= 1.05) {
+    for (let i = 0; i < 5; i++) {
+      const phase = ((t - 1.05) * 1.5 + i * .21) % 1
+      c.globalAlpha = (1 - phase) * .7
+      rect(c, i % 2 ? '#e4bfdf' : '#b88ac6', 436 + noise(i + 13) * 13, 236 - phase * 15, 2, 2)
+    }
+    c.globalAlpha = 1
+  }
+  if (t >= 2.2) {
+    // Present the finished potion before the game opens.
+    const bx = hand[0] + 3, by = hand[1] + 3
+    rect(c, '#a2b1ac', bx + 2, by, 4, 5)
+    rect(c, '#8d6540', bx + 1, by - 2, 6, 3)
+    rect(c, '#c2bfca', bx, by + 5, 9, 12)
+    rect(c, '#a66db7', bx + 1, by + 8, 7, 8)
+    rect(c, '#f2d7e5', bx + 1, by + 6, 2, 5)
+  }
+}
+
 function nether(c: Ctx) {
   bands(c, ['#261e30', '#482a39', '#683741', '#88473f', '#a25c44'])
   for (let i = 0; i < 23; i++) {
@@ -517,14 +685,16 @@ export const WORLD_ART: Record<WorldId, (ctx: Ctx, flags?: WorldFlags) => void> 
 
 function fire(c: Ctx, x: number, y: number, w: number, h: number, t: number, soul = false) {
   const colors = soul ? ['#29666e', '#418f90', '#80c5b4', '#cef1cd'] : ['#8f4539', '#cc7444', '#eab565', '#f9dfa0']
-  rect(c, colors[0], x, y - 8, w, 8)
-  for (let col = 0; col < w / 10; col++) {
-    const xx = x + col * 10, sway = Math.round(Math.sin(t * 4 + col * 2) * 4)
-    const height = h * (.38 + .38 * noise(col * 7) + Math.sin(t * 6 + col) * .12)
-    poly(c, colors[1], [[xx, y], [xx - 2, y - height * .3], [xx + 4, y - height * .65], [xx + 4 + sway, y - height], [xx + 10 + sway, y - height * .55], [xx + 16, y - height * .28], [xx + 13, y]])
-    poly(c, colors[2], [[xx + 2, y], [xx + 4, y - height * .35], [xx + 7 + sway, y - height * .69], [xx + 11, y - height * .25], [xx + 12, y]])
-    poly(c, colors[3], [[xx + 5, y], [xx + 8, y - height * .3], [xx + 10, y]])
-    if (Math.sin(t * 5 + col) > .6) rect(c, colors[2], xx + sway + 5, y - height - 5, 2, 3)
+  const cell = Math.max(2, Math.min(5, Math.floor(w / 8)))
+  const frame = Math.floor(t * 8)
+  for (let col = 0; col < Math.ceil(w / cell); col++) {
+    const rows = Math.max(2, Math.round(h / cell * (.45 + noise(Math.floor(col / 2) + 42) * .4 + Math.sin(frame * .7 + col) * .12)))
+    for (let row = 0; row < rows; row++) {
+      const patch = noise(col * 17 + row * 11 + frame)
+      if (row === rows - 1 && patch < .15) continue
+      const heat = Math.min(3, Math.max(0, Math.floor(3 - row / rows * 3 + patch)))
+      rect(c, colors[heat], x + col * cell, y - (row + 1) * cell, Math.min(cell, w - col * cell), cell)
+    }
   }
 }
 function sparks(c: Ctx, x: number, y: number, w: number, h: number, t: number, color: string, count = 24) {
@@ -674,7 +844,7 @@ export function animatePassageEntry(c: Ctx, seconds: number) {
   c.restore()
 }
 
-export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags) {
+export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags, netherEntryTime: number | null = null) {
   if (id === 'fishing') {
     const phase = flags.timePhase ?? getTimePhase(), p = LAKE_PALETTES[phase]
     c.save()
@@ -724,12 +894,7 @@ export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags) 
     sparks(c, 366, 232, 174, 126, t * .4, '#80c8bc', 20)
     for (let i = 0; i < 20; i++) rect(c, '#254752', (i * 41 + t * 2) % 330, 263 + noise(i) * 90, 8, 1)
   } else if (id === 'furnace') {
-    c.globalAlpha = .15 + Math.sin(t * 3) * .025
-    rect(c, '#b1c0a0', 363, 250, 148, 12)
-    c.globalAlpha = 1
-    fire(c, 373, 259, 130, 76, t, true)
-    sparks(c, 373, 253, 130, 105, t, '#bce6bd', 36)
-    rect(c, '#22343e', 366, 258, 143, 3)
+    forgeSteve(c, null)
   } else if (id === 'nether') {
     // Each ripple is clipped to the river's geometry; falls flow downward.
     c.save()
@@ -746,6 +911,7 @@ export function animateWorld(c: Ctx, id: WorldId, t: number, flags: WorldFlags) 
       rect(c, '#f3b764', x + 2 + i % 3 * 3, yy, w / 3, 2)
     }
     fire(c, 477, 289, 16, 17, t, flags.soulFlame)
+    brewingSteve(c, netherEntryTime)
     sparks(c, 75, 277, 480, 196, t * .6, '#ebb173', 26)
     for (let i = 0; i < 3; i++) rect(c, '#d1b2ca', 455 + i * 24, 225 - (t * 5 + i * 3) % 13, 1, 1)
   } else {

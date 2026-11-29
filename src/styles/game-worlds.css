@@ -204,6 +204,16 @@
   pointer-events: none;
 }
 .passage-entry-veil { position: absolute; inset: 0; z-index: 50; background: #060d13; animation: passage-entry-dark var(--passage-entry-ms, 10000ms) ease-in both; }
+.game-world:is([data-entering-furnace="true"], [data-entering-nether="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  pointer-events: none;
+}
+.furnace-entry-veil { position: absolute; inset: 0; z-index: 50; background: #080f17; animation: furnace-entry-dark var(--furnace-entry-ms, 2650ms) ease-in both; }
+@keyframes furnace-entry-dark {
+  0%, 94% { opacity: 0; }
+  100% { opacity: 1; }
+}
 @keyframes passage-entry-dark {
   0%, 90% { opacity: 0; }
   100% { opacity: 1; }
@@ -221,7 +231,8 @@
 @keyframes cave-panel-arrival { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .game-world[data-entering-mine="true"] .game-world__terrain,
-  .mine-entry-veil, .passage-entry-veil, .cave-overlay { animation: none; }
+  .mine-entry-veil, .passage-entry-veil, .furnace-entry-veil, .cave-overlay { animation: none; }
   .game-world[data-entering-mine="true"] :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
   .game-world[data-entering-passage="true"] :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
+  .game-world:is([data-entering-furnace="true"], [data-entering-nether="true"]) :is(.game-world__arrival, .game-world__controls, .game-map-toggle, .music) { transition: none; }
 }

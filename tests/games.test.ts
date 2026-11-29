@@ -378,3 +378,48 @@ test('the afterword requires every entry in the advancement book, including secr
     assert.equal(canReadAfterword(incomplete), false)
   }
 })
+
+test('every exposed warning becomes a pulse on the next beat; wool is always safe', () => {
+  for (let tile = 0; tile < tiles.length; tile++) {
+    for (let beat = 0; beat < BEAT_LIMIT; beat++) {
+      if (sensor(tile, beat) === 'warning') assert.equal(sensor(tile, beat + 1), 'pulse')
+      if (tiles[tile] === 'w') assert.equal(sensor(tile, beat), 'safe')
+    }
+  }
+})
+
+test('Silent Steps ignores invalid moves and rapid input until the next beat', async () => {
+  const { createJourney, moveJourney, advanceJourney } = await import('../src/lib/deepDark.ts')
+  const initial = createJourney()
+  for (const dest of [-1, 999, .5, 2, 7.1]) assert.equal(moveJourney(initial, dest), initial)
+  assert.equal(advanceJourney(initial), initial, 'the clock waits for the first move')
+  const moved = moveJourney(initial, 1)
+  assert.equal(moved.pos, 1)
+  assert.equal(moveJourney(moved, 2), moved, 'same-beat second input is ignored')
+  assert.equal(moveJourney(advanceJourney(moved), 2).pos, 2)
+})
+
+test('two strikes end the passage permanently and cannot award a shard', async () => {
+  const { createJourney, moveJourney, advanceJourney } = await import('../src/lib/deepDark.ts')
+  const start = { ...createJourney(), started: true, pos: 0, beat: 4, strikes: 1 }
+  const lost = moveJourney(start, 1)
+  assert.equal(lost.strikes, 2)
+  assert.equal(lost.outcome, 'caught')
+  assert.equal(moveJourney({ ...lost, carrying: true }, ENTRANCE).outcome, 'caught')
+  for (let i = 0; i < 50; i++) assert.equal(advanceJourney(lost), lost)
+  const waiting = advanceJourney({ ...start, pos: 1, beat: 3 })
+  assert.equal(waiting.outcome, 'caught', 'standing on a new pulse also raises the alarm')
+})
+
+test('wool shelters a waiting player, timeout is terminal, and returning home wins once', async () => {
+  const { createJourney, moveJourney, advanceJourney } = await import('../src/lib/deepDark.ts')
+  let sheltered = { ...createJourney(), started: true, pos: tiles.indexOf('w') }
+  for (let beat = 0; beat < BEAT_LIMIT; beat++) sheltered = advanceJourney(sheltered)
+  assert.equal(sheltered.strikes, 0)
+  assert.equal(sheltered.outcome, 'timeout')
+  assert.equal(advanceJourney(sheltered), sheltered)
+  const winner = moveJourney({ ...createJourney(), started: true, pos: 1, carrying: true }, ENTRANCE)
+  assert.equal(winner.outcome, 'won')
+  assert.equal(advanceJourney(winner), winner)
+  assert.equal(moveJourney(winner, 1), winner)
+})

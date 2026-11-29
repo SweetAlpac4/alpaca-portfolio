@@ -65,6 +65,7 @@ returning id;
 ```
 
 9. Apply the [access restriction migration](supabase/migrations/20261126050913_restrict_portfolio_access.sql) in the SQL Editor. Then deploy the matching frontend. For login protection, check Supabase Auth rate limits and enable leaked password rejection if it is available on the project plan.
+10. Before deploying the updated admin, apply [atomic admin reorder](supabase/migrations/20261129033231_atomic_admin_reorder.sql). Reordering uses one admin-only RPC transaction and rejects stale lists. Without this migration, reorder shows an error and leaves the rows unchanged.
 
 Migration `0001` creates the tables, RLS policies, storage policies, and starter content
 (3 projects, 8 skills, 3 experiences, 4 socials). `0002` adds the
@@ -159,6 +160,8 @@ A run lasts up to **45 seconds**. Use **Done mining** to bank your score once yo
 ![Silent Steps maze showing the entrance, wool tiles, pulse warnings, and the Echo Shard](docs/screenshots/silent-steps.png)
 
 Bring the **Echo Shard** (◆) back to the entrance (⚑) within **30 seconds**. The first step starts the timer. Move one tile per beat using the arrow keys, by clicking an adjacent tile, or with the phone controls. Amber warns of an incoming red pulse, and wool tiles give you a safe place to wait. Two hits wake the Warden. Retry until you bring the shard back.
+
+Amber tiles glow before the next pulse. Quiet warning/pulse cues follow the tile you occupy and respect music mute/volume. Two alarms darken the board with a short Warden/heartbeat sequence; a timeout has its own message. Reduced motion skips the wait before retry. The clock pauses while the tab is hidden. After the first clear, replay is practice with no extra rewards.
 
 ### Resonance Furnace — Deep Dark
 
@@ -301,4 +304,6 @@ npm run preview    # check the build output
 npm run typecheck  # TypeScript only
 npm run test:games # game logic and save migration (Node 22.12+)
 npm run test:security # security configuration checks
+npm run test:media # bitmap cleanup on success and failures
+npm run test:assets # asset progress, errors, and cancelled loading
 ```

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSilentSteps } from '../hooks/useSilentSteps'
+import { useSculkCues } from '../hooks/useSculkCues'
 import { useTouchControls } from '../hooks/useTouchControls'
 import { useLang } from '../i18n'
 import { ARTIFACTS } from '../lib/achievements'
-import { adjacent, BEAT_LIMIT, BEAT_MS, ENTRANCE, EXIT, furnacePuzzle, sensor, tiles, toggleRune, WIDTH } from '../lib/deepDark'
+import { adjacent, BEAT_LIMIT, BEAT_MS, furnacePuzzle, sensor, tiles, toggleRune, WIDTH } from '../lib/deepDark'
 import { useAchievements } from './AchievementProvider'
 import { useCave } from './CaveProvider'
 import { useFishing } from './FishingProvider'
@@ -12,9 +14,6 @@ import { ROD_BY_ID } from '../lib/fishing'
 import { useMusic } from './MusicPlayer'
 import { AUDIO_FILES, fadeAudio } from '../lib/audio'
 import '../styles/deepDark.css'
-
-type Journey = { started: boolean; pos: number; beat: number; strikes: number; carrying: boolean; moved: boolean }
-const startJourney = (): Journey => ({ started: false, pos: ENTRANCE, beat: 0, strikes: 0, carrying: false, moved: false })
 
 export function DeepDarkGame({ entry, onClose, onTravel }: {
   entry: 'silent-steps' | 'furnace'
@@ -41,14 +40,17 @@ export function DeepDarkGame({ entry, onClose, onTravel }: {
   const [replay, setReplay] = useState(entry === 'silent-steps' ? fishing.shardFound : fishing.rods.includes('warden'))
   const [won, setWon] = useState(false)
   const finished = useRef(false)
-  const [journey, setJourney] = useState(startJourney)
+  const { journey, step: move, restart } = useSilentSteps(stage === 'walk')
+  const unlockCues = useSculkCues(journey, entry === 'silent-steps', muted, volume)
+  const [failureReady, setFailureReady] = useState(false)
+  const retryButton = useRef<HTMLButtonElement>(null)
   const [mask, setMask] = useState(0)
   const [moves, setMoves] = useState(0)
   const [failed, setFailed] = useState(false)
   const complete = fishing.rods.includes('warden')
   const artifacts = ARTIFACTS.filter(a => unlocked.has(a.id)).length
   const ready = !complete && fishing.shardFound && artifacts === ARTIFACTS.length && nether.soulFlame && nether.resonance > 0 && cave.ores.voidsteel > 0
-  const caught = journey.strikes >= 2 || journey.beat >= BEAT_LIMIT
+  const caught = journey.outcome === 'caught' || journey.outcome === 'timeout'
 
   useEffect(() => {
     const el = dialog.current!
@@ -96,34 +98,34 @@ export function DeepDarkGame({ entry, onClose, onTravel }: {
   }, [stage, journey.started])
 
   useEffect(() => {
-    if (stage !== 'walk' || !journey.started || caught) return
-    const timer = window.setInterval(() => {
-      if (document.hidden) return
-      setJourney(old => ({
-        ...old, beat: old.beat + 1, moved: false,
-        strikes: old.strikes + Number(sensor(old.pos, old.beat + 1) === 'pulse'),
-      }))
-    }, BEAT_MS)
-    return () => clearInterval(timer)
-  }, [stage, journey.started, caught])
+    if (!caught) { setFailureReady(false); return }
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const finish = () => setFailureReady(true)
+    const timer = window.setTimeout(finish, media.matches ? 0 : 1800)
+    const changed = () => { if (media.matches) finish() }
+    media.addEventListener('change', changed)
+    return () => { window.clearTimeout(timer); media.removeEventListener('change', changed) }
+  }, [caught])
+
+  useEffect(() => { if (failureReady) retryButton.current?.focus() }, [failureReady])
 
   function step(to: number) {
-    if (stage !== 'walk' || finished.current || caught || journey.moved || !adjacent(journey.pos, to) || !tiles[to] || tiles[to] === '#') return
-    if (to === ENTRANCE && journey.carrying) {
+    if (stage !== 'walk' || finished.current) return
+    unlockCues()
+    const next = move(to)
+    if (next.outcome === 'won') {
       finished.current = true
       if (!replay) claimShard()
       setWon(true)
       setStage('camp')
-      return
     }
-    setJourney({ ...journey, started: true, pos: to, carrying: journey.carrying || to === EXIT, moved: true, strikes: journey.strikes + Number(sensor(to, journey.beat) === 'pulse') })
   }
 
   function startWalk() {
     finished.current = false
     setReplay(fishing.shardFound)
     setWon(false)
-    setJourney(startJourney())
+    restart()
     setStage('walk')
   }
 
@@ -193,7 +195,7 @@ export function DeepDarkGame({ entry, onClose, onTravel }: {
         <button type="button" disabled={!ready} onClick={ignite}>{say('Light furnace with Soul Flame', 'Nyalakan tungku dengan Api Jiwa')}</button>
       </>}
     </section>}
-    {stage === 'walk' && <section>
+    {stage === 'walk' && <section className="deep-walk" data-caught={caught}>
       <p>{say('Take ◆ and bring it back to ⚑.', 'Ambil ◆ lalu bawa kembali ke ⚑.')} {touch
         ? say('Swipe the board or tap the next tile to move one step.', 'Usap papan atau ketuk petak sebelah untuk melangkah.')
         : say('Use the arrow keys or click an adjacent tile.', 'Gunakan tombol panah atau klik petak sebelah.')} {say('Amber warns of a red pulse. Wool ▦ shelters you. Two hits wake the Warden.', 'Kuning menandai gelombang merah berikutnya. Wol ▦ melindungimu. Dua kali terkena, Warden bangun.')}</p>
@@ -227,7 +229,13 @@ export function DeepDarkGame({ entry, onClose, onTravel }: {
         return <button key={i} className={'deep-tile ' + phase} data-player={i === journey.pos} data-shard={tile === 'E' && !journey.carrying} data-wall={tile === '#'} disabled={caught || !adjacent(i, journey.pos) || tile === '#'} onClick={() => step(i)}
           aria-label={[(i % WIDTH) + 1, Math.floor(i / WIDTH) + 1, tile, phase].join(' ')}>{symbol}</button>
       })}</div>
-      {caught && <p role="status">{say('Passage lost.', 'Lorong tertutup.')} <button onClick={startWalk}>{say('Try again', 'Coba lagi')}</button></p>}
+      {caught && <div className="deep-failure" data-ready={failureReady}>
+        <p role="status">{journey.outcome === 'caught'
+          ? say('You made too much noise.', 'Kamu terlalu berisik.')
+          : say('The passage fell silent. Time ran out.', 'Lorong kembali sunyi. Waktumu habis.')}</p>
+        {journey.outcome === 'caught' && <span className="deep-heartbeat" aria-hidden="true" />}
+        <button ref={retryButton} type="button" onClick={startWalk} disabled={!failureReady}>{say('Try again', 'Coba lagi')}</button>
+      </div>}
     </section>}
     {stage === 'forge' && <section><p>{say('Light every rune in five moves. Each tap flips that rune and its four neighbors.', 'Nyalakan semua rune dalam lima langkah. Tiap ketukan membalik rune itu dan tetangga atas, bawah, kiri, kanan.')} {!replay && say('Ingredients are spent only when the rod is forged.', 'Bahan dipakai setelah pancing berhasil ditempa.')}</p>
       <div className="deep-meter">{say('Moves left', 'Sisa langkah')} · {moves}</div>

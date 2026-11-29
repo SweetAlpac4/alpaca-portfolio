@@ -17,12 +17,17 @@ export function RowActions({
   label: string
 }) {
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   const move = async (direction: -1 | 1) => {
     setBusy(true)
+    setError('')
     try {
       await reorderRows(table, rows, index, index + direction)
       await onReload()
+    } catch (cause) {
+      setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Action failed. Please try again.')
+      await onReload().catch(() => {})
     } finally {
       setBusy(false)
     }
@@ -31,12 +36,16 @@ export function RowActions({
   const togglePublished = async () => {
     const row = rows[index]
     setBusy(true)
+    setError('')
     try {
       await upsertRow(table, {
         id: row.id,
         published: !(row.published as boolean),
       })
       await onReload()
+    } catch (cause) {
+      setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Action failed. Please try again.')
+      await onReload().catch(() => {})
     } finally {
       setBusy(false)
     }
@@ -45,9 +54,13 @@ export function RowActions({
   const remove = async () => {
     if (!window.confirm(`Delete "${label}"?`)) return
     setBusy(true)
+    setError('')
     try {
       await deleteRow(table, String(rows[index].id))
       await onReload()
+    } catch (cause) {
+      setError(cause && typeof cause === 'object' && 'message' in cause ? String(cause.message) : 'Action failed. Please try again.')
+      await onReload().catch(() => {})
     } finally {
       setBusy(false)
     }
@@ -55,6 +68,7 @@ export function RowActions({
 
   return (
     <div className="admin-list__actions">
+      {error && <p className="admin-row-error" role="alert">{error}</p>}
       {typeof rows[index].published === 'boolean' && (
         <button
           type="button"

@@ -24,6 +24,38 @@ export function sensor(tile: number, beat: number) {
   return phase === 0 ? 'pulse' : phase === 4 ? 'warning' : 'quiet'
 }
 
+export type Journey = {
+  started: boolean
+  pos: number
+  beat: number
+  strikes: number
+  carrying: boolean
+  moved: boolean
+  outcome: 'playing' | 'won' | 'caught' | 'timeout'
+}
+
+export function createJourney(): Journey {
+  return { started: false, pos: ENTRANCE, beat: 0, strikes: 0, carrying: false, moved: false, outcome: 'playing' }
+}
+
+export function moveJourney(state: Journey, to: number): Journey {
+  if (state.outcome !== 'playing' || state.strikes >= 2 || state.beat >= BEAT_LIMIT || state.moved
+    || !Number.isInteger(to) || !tiles[to] || tiles[to] === '#' || !adjacent(state.pos, to)) return state
+  const strikes = Math.min(2, state.strikes + Number(sensor(to, state.beat) === 'pulse'))
+  return {
+    ...state, started: true, pos: to, moved: true, strikes,
+    carrying: state.carrying || to === EXIT,
+    outcome: strikes >= 2 ? 'caught' : to === ENTRANCE && state.carrying ? 'won' : 'playing',
+  }
+}
+
+export function advanceJourney(state: Journey): Journey {
+  if (!state.started || state.outcome !== 'playing' || state.strikes >= 2 || state.beat >= BEAT_LIMIT) return state
+  const beat = state.beat + 1
+  const strikes = Math.min(2, state.strikes + Number(sensor(state.pos, beat) === 'pulse'))
+  return { ...state, beat, strikes, moved: false, outcome: strikes >= 2 ? 'caught' : beat >= BEAT_LIMIT ? 'timeout' : 'playing' }
+}
+
 export function toggleRune(mask: number, cell: number) {
   for (let i = 0; i < 9; i++) {
     if (Math.abs(i % 3 - cell % 3) + Math.abs(Math.floor(i / 3) - Math.floor(cell / 3)) <= 1) mask ^= 1 << i

@@ -1,6 +1,7 @@
 import { useTouchControls } from '../hooks/useTouchControls'
 import { useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
+import { ENTRY_ASSET_COUNT, preloadEntryAssets } from '../lib/preload'
 
 type Props = {
   ready: boolean
@@ -19,21 +20,20 @@ const TIP_KEYS = [
 export function LoadingScreen({ ready, onPlay, onEnter }: Props) {
   const { t } = useLang()
   const touch = useTouchControls()
-  const [progress, setProgress] = useState(0)
+  const [assets, setAssets] = useState({ completed: 0, failed: 0 })
+  const [minimumShown, setMinimumShown] = useState(false)
   const [tipIndex, setTipIndex] = useState(0)
   const [leaving, setLeaving] = useState(false)
   const [forced, setForced] = useState(false)
-  const startedAt = useRef(Date.now())
+  const exitTimer = useRef<number>()
+  const entered = useRef(false)
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      setProgress((current) => {
-        if (current >= 92) return current
-        const step = current < 40 ? 6 : current < 70 ? 3 : 1
-        return Math.min(92, current + step)
-      })
-    }, 140)
-    return () => window.clearInterval(interval)
+    const controller = new AbortController()
+    preloadEntryAssets((completed, failed) => setAssets({ completed, failed }), controller.signal)
+    const minimum = window.setTimeout(() => setMinimumShown(true), 900)
+    const timeout = window.setTimeout(() => { setForced(true); controller.abort() }, 6500)
+    return () => { controller.abort(); window.clearTimeout(minimum); window.clearTimeout(timeout); window.clearTimeout(exitTimer.current) }
   }, [])
 
   useEffect(() => {
@@ -43,22 +43,10 @@ export function LoadingScreen({ ready, onPlay, onEnter }: Props) {
     return () => window.clearInterval(tipInterval)
   }, [])
 
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setForced(true), 6500)
-    return () => window.clearTimeout(timeout)
-  }, [])
-
-  const canFinish = ready || forced
-
-  useEffect(() => {
-    if (!canFinish) return
-    const elapsed = Date.now() - startedAt.current
-    const remaining = Math.max(0, 1700 - elapsed)
-    const timeout = window.setTimeout(() => setProgress(100), remaining)
-    return () => window.clearTimeout(timeout)
-  }, [canFinish])
-
-  const done = progress >= 100
+  const loaded = assets.completed === ENTRY_ASSET_COUNT && ready
+  const done = minimumShown && (loaded || forced)
+  const progress = done ? 100 : Math.floor((assets.completed + Number(ready)) / (ENTRY_ASSET_COUNT + 1) * 100)
+  const fallback = assets.failed > 0 || (forced && !loaded)
   const stage =
     progress < 30
       ? t('loading_terrain')
@@ -66,13 +54,14 @@ export function LoadingScreen({ ready, onPlay, onEnter }: Props) {
         ? t('loading_entities')
         : progress < 100
           ? t('loading_spawn')
-          : t('loading_done')
+          : t(fallback ? 'loading_fallback' : 'loading_done')
 
   const enter = () => {
-    if (leaving) return
+    if (!done || entered.current) return
+    entered.current = true
     onPlay()
     setLeaving(true)
-    window.setTimeout(onEnter, 480)
+    exitTimer.current = window.setTimeout(onEnter, 480)
   }
 
   return (

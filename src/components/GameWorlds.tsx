@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { useLang, type TranslationKey } from '../i18n'
 import { ROD_BY_ID } from '../lib/fishing'
-import { SKY_ART, WORLD_ART, PASSAGE_ENTRY_MS, PASSAGE_SCULK_MS } from '../lib/worldArt'
+import { SKY_ART, WORLD_ART, PASSAGE_ENTRY_MS, PASSAGE_SCULK_MS, FURNACE_ENTRY_MS, NETHER_ENTRY_MS } from '../lib/worldArt'
 import { AUDIO_FILES } from '../lib/audio'
 import { WorldCanvas } from './WorldCanvas'
 import { RodIcon } from './FishingIcons'
@@ -141,7 +141,7 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
   const { title, place, action } = DESTINATIONS.find(destination => destination.id === id)!
   const world = useRef<HTMLElement>(null)
   const play = useRef<HTMLButtonElement>(null)
-  const [entering, setEntering] = useState<'mine' | 'passage' | null>(null)
+  const [entering, setEntering] = useState<'mine' | 'passage' | 'furnace' | 'nether' | null>(null)
   const entryPending = useRef(false)
   const entryAudio = useRef<{ sculk: HTMLAudioElement; emerge: HTMLAudioElement } | null>(null)
   const entryTimers = useRef<number[]>([])
@@ -186,8 +186,13 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
 
   const startGame = () => {
     if (entryPending.current) return
-    if ((id !== 'cave' && id !== 'silent-steps') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if ((id !== 'cave' && id !== 'silent-steps' && id !== 'furnace' && id !== 'nether') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onPlay()
+      return
+    }
+    if (id === 'furnace' || id === 'nether') {
+      entryPending.current = true
+      setEntering(id)
       return
     }
     if (id === 'silent-steps') {
@@ -232,7 +237,7 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
 
   useEffect(() => {
     if (!entering || !entryPending.current) return
-    const timer = window.setTimeout(finishEntry, entering === 'mine' ? 1200 : PASSAGE_ENTRY_MS)
+    const timer = window.setTimeout(finishEntry, entering === 'mine' ? 1200 : entering === 'furnace' ? FURNACE_ENTRY_MS + 200 : entering === 'nether' ? NETHER_ENTRY_MS + 200 : PASSAGE_ENTRY_MS)
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
     const reduced = () => { if (media.matches) finishEntry() }
     const escape = (event: KeyboardEvent) => {
@@ -262,9 +267,9 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
   }, [covered, mapOpen, entering])
 
   return (
-    <section ref={world} className="game-world" data-destination={id} data-entering-mine={entering === 'mine'} data-entering-passage={entering === 'passage'} aria-labelledby="game-world-title">
+    <section ref={world} className="game-world" data-destination={id} data-entering-mine={entering === 'mine'} data-entering-passage={entering === 'passage'} data-entering-furnace={entering === 'furnace'} data-entering-nether={entering === 'nether'} aria-labelledby="game-world-title">
       <div className="game-world__terrain" aria-hidden="true">
-        <WorldCanvas scene={id} paused={covered || mapOpen} passageEntry={entering === 'passage'} hasWardenRod={hasWardenRod} soulFlame={soulFlame} dragonReturns={dragonReturns} />
+        <WorldCanvas scene={id} paused={covered || mapOpen} passageEntry={entering === 'passage'} furnaceEntry={entering === 'furnace'} netherEntry={entering === 'nether'} hasWardenRod={hasWardenRod} soulFlame={soulFlame} dragonReturns={dragonReturns} />
       </div>
       <div className="game-world__shade" aria-hidden="true" />
       <div className="game-world__controls">
@@ -279,8 +284,8 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
       <MapButton onClick={onMap} />
       <MusicControls />
       {entering && <div
-        className={entering === 'mine' ? 'mine-entry-veil' : 'passage-entry-veil'}
-        style={entering === 'passage' ? { '--passage-entry-ms': `${PASSAGE_ENTRY_MS}ms` } as CSSProperties : undefined}
+        className={entering === 'mine' ? 'mine-entry-veil' : (entering === 'furnace' || entering === 'nether') ? 'furnace-entry-veil' : 'passage-entry-veil'}
+        style={entering === 'passage' ? { '--passage-entry-ms': `${PASSAGE_ENTRY_MS}ms` } as CSSProperties : (entering === 'furnace' || entering === 'nether') ? { '--furnace-entry-ms': `${entering === 'furnace' ? FURNACE_ENTRY_MS : NETHER_ENTRY_MS}ms` } as CSSProperties : undefined}
         aria-hidden="true"
         onAnimationEnd={finishEntry}
       />}

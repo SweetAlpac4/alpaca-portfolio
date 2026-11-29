@@ -21,6 +21,29 @@
 .deep-game .deep-tile[data-wall=true] { background:#070e14; border-color:#0b151d; }
 .deep-game .deep-tile.warning { color:#211a0a; background:#c09d55; }
 .deep-game .deep-tile.pulse { color:#fff; background:#973c50; }
+.deep-game .deep-tile.warning { animation: sculk-warning 750ms ease-in both; }
+@keyframes sculk-warning {
+  from { box-shadow: inset 0 0 0 1px #ead8a050; }
+  to { box-shadow: inset 0 0 0 3px #ffe7a3, 0 0 9px #e9b86460; }
+}
+.deep-walk { position: relative; }
+.deep-walk[data-caught=true] .deep-map { opacity: .15; }
+.deep-failure {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: 20px; text-align: center; background: #04090ef5;
+  animation: deep-darken 260ms ease-out both;
+}
+.deep-failure p { max-width: 24ch; color: #bfd9d4; font-size: .95rem; }
+.deep-failure button { min-height: 44px; }
+.deep-failure button:disabled { visibility: hidden; }
+.deep-heartbeat { width: 10px; height: 10px; background: #76b7ae; animation: deep-heartbeat 800ms ease-out 2; opacity: 0; }
+@keyframes deep-darken { from { opacity: 0; } to { opacity: 1; } }
+@keyframes deep-heartbeat { 0%, 35%, 100% { opacity: 0; } 10%, 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .deep-game .deep-tile.warning, .deep-failure, .deep-heartbeat { animation: none; }
+  .deep-game .deep-tile.warning { box-shadow: inset 0 0 0 2px #ffe7a3; }
+}
 .deep-runes button[aria-pressed=true] { background:#83e0c9; color:#142d31; }
 
 /* A dim sculk chamber, with steady highlights for the pieces that matter. */

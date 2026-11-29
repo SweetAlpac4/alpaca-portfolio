@@ -263,6 +263,7 @@
 .admin-list__actions {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -346,3 +347,5 @@
     display: none;
   }
 }
+
+.admin-row-error { flex-basis: 100%; max-width: 38ch; color: #ffb7a8; font-size: .75rem; line-height: 1.5; }
