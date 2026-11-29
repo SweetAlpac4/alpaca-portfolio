@@ -712,8 +712,9 @@ function sparks(c: Ctx, x: number, y: number, w: number, h: number, t: number, c
 function dragon(c: Ctx, t: number, x: number, y: number, facing: -1 | 1) {
   c.save()
   c.translate(Math.round(x), Math.round(y))
-  // Match the sprite's proportions across the 640px world and 400px game.
-  c.scale(facing * 1.6, 1.6)
+  // Keep the dragon in the distance above the island's pillars.
+  const scale = .7
+  c.scale(facing * scale, scale)
   for (const { fill, d } of DRAGON_BODY) {
     c.fillStyle = fill
     c.fill(new Path2D(d))

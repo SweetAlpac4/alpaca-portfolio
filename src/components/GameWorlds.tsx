@@ -273,7 +273,8 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
       </div>
       <div className="game-world__shade" aria-hidden="true" />
       <div className="game-world__controls">
-        <button type="button" className="mc-btn mc-btn--ghost" onClick={onLeave}>{t('map_back_portfolio')}</button>
+        <MapButton onClick={onMap} />
+        <button type="button" className="mc-btn mc-btn--ghost game-world__back" onClick={onLeave}>{t('map_back_portfolio')}</button>
         <button type="button" className="mc-btn mc-btn--ghost game-world__book" aria-label={t('achievement_book')} aria-keyshortcuts="E" onClick={onBook}><PixelIcon name="book" /></button>
       </div>
       <div className="game-world__arrival">
@@ -281,7 +282,6 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
         <h2 id="game-world-title">{t(title)}</h2>
         <button ref={play} type="button" className="mc-btn game-world__play" onClick={startGame}><DestinationIcon id={id} />{t(action)}</button>
       </div>
-      <MapButton onClick={onMap} />
       <MusicControls />
       {entering && <div
         className={entering === 'flight' ? 'flight-entry-veil' : entering === 'mine' ? 'mine-entry-veil' : (entering === 'furnace' || entering === 'nether') ? 'furnace-entry-veil' : 'passage-entry-veil'}
