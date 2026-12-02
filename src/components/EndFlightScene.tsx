@@ -22,14 +22,14 @@ const NightSky = memo(function NightSky() {
   </>
 })
 
-function Dragon({ flap }: { flap: boolean }) {
+const Dragon = memo(function Dragon({ flap }: { flap: boolean }) {
   return <g>
     {DRAGON_BODY.map(path => <path key={path.d} {...path} />)}
     <g transform={flap ? 'translate(0 2) scale(1 -.56)' : undefined}>
       {DRAGON_WING.map(path => <path key={path.d} {...path} />)}
     </g>
   </g>
-}
+})
 
 export function EndFlightScene({ flight, crystal = false }: { flight: Flight, crystal?: boolean }) {
   const { x, y, vy } = flight

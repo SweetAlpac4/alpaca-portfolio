@@ -8,6 +8,7 @@ import { SkillsEditor } from './editors/SkillsEditor'
 import { ExperiencesEditor } from './editors/ExperiencesEditor'
 import { SocialsEditor } from './editors/SocialsEditor'
 import { SettingsEditor } from './editors/SettingsEditor'
+import '../styles/admin.css'
 
 type TabId =
   | 'profile'

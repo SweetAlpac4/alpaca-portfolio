@@ -4,10 +4,13 @@ import { getTimePhase } from '../lib/fishingTime'
 
 type Props = WorldFlags & { scene: WorldId | 'atlas'; paused?: boolean; fishingEntry?: boolean; passageEntry?: boolean; furnaceEntry?: boolean; netherEntry?: boolean; flightEntry?: boolean }
 
+const FRAME_INTERVAL = 1000 / 24
+
 // Cache all terrain once. Only small pixel effects are repainted at 24 fps.
 // No React updates occur inside the animation loop.
 export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fishingEntry = false, passageEntry = false, furnaceEntry = false, netherEntry = false, flightEntry = false, hasWardenRod, soulFlame, dragonReturns }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const terrain = useRef<{ canvas: HTMLCanvasElement; key: string } | null>(null)
   const elapsed = useRef(0)
   const entryStarted = useRef<number | null>(null)
   const furnaceStarted = useRef<number | null>(null)
@@ -18,7 +21,7 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
     const canvas = ref.current
     const ctx = canvas?.getContext('2d', { alpha: false })
     if (!canvas || !ctx) return
-    const background = document.createElement('canvas')
+    const background = terrain.current?.canvas ?? document.createElement('canvas')
     const base = background.getContext('2d', { alpha: false })
     if (!base) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -36,30 +39,38 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
     let cameraY = 0
     let frame = 0
     let last = 0
+    let nextPaint = 0
     let disposed = false
 
-    const paint = () => {
+    const paint = (now = performance.now()) => {
       ctx.drawImage(background, 0, 0)
       ctx.save()
       ctx.translate(cameraX, cameraY)
       if (scene === 'atlas') animateAtlas(ctx, elapsed.current, portrait)
-      else if (scene === 'furnace' && furnaceStarted.current !== null) animateFurnaceEntry(ctx, (performance.now() - furnaceStarted.current) / 1000)
-      else animateWorld(ctx, scene, elapsed.current, flags, worldEntryStarted.current === null ? null : (performance.now() - worldEntryStarted.current) / 1000)
+      else if (scene === 'furnace' && furnaceStarted.current !== null) animateFurnaceEntry(ctx, (now - furnaceStarted.current) / 1000)
+      else animateWorld(ctx, scene, elapsed.current, flags, worldEntryStarted.current === null ? null : (now - worldEntryStarted.current) / 1000)
       if (scene === 'flight' && flightStarted.current !== null) {
-        animateFlightEntry(ctx, (performance.now() - flightStarted.current) / 1000, -cameraY)
+        animateFlightEntry(ctx, (now - flightStarted.current) / 1000, -cameraY)
       }
       if (scene === 'silent-steps' && entryStarted.current !== null) {
-        animatePassageEntry(ctx, (performance.now() - entryStarted.current) / 1000)
+        animatePassageEntry(ctx, (now - entryStarted.current) / 1000)
       }
       ctx.restore()
     }
     const rebuild = () => {
       portrait = (scene === 'atlas' || scene === 'flight') && canvas.clientWidth / canvas.clientHeight < 1.2
       const flightPortrait = scene === 'flight' && portrait
-      canvas.width = background.width = flightPortrait ? 360 : portrait ? 480 : WORLD_WIDTH
-      canvas.height = background.height = flightPortrait ? Math.round(360 * canvas.clientHeight / canvas.clientWidth) : portrait ? 660 : WORLD_HEIGHT
+      const width = flightPortrait ? 360 : portrait ? 480 : WORLD_WIDTH
+      const height = flightPortrait ? Math.round(360 * canvas.clientHeight / canvas.clientWidth) : portrait ? 660 : WORLD_HEIGHT
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
       cameraX = flightPortrait ? -310 : 0
-      cameraY = flightPortrait ? Math.round((canvas.height - WORLD_HEIGHT) / 2) : 0
+      cameraY = flightPortrait ? Math.round((height - WORLD_HEIGHT) / 2) : 0
+      ctx.imageSmoothingEnabled = false
+      const key = JSON.stringify([scene, width, height, hasWardenRod, soulFlame, dragonReturns, scene === 'fishing' ? flags.timePhase : null])
+      if (terrain.current?.key === key) return
+      background.width = width
+      background.height = height
       ctx.imageSmoothingEnabled = base.imageSmoothingEnabled = false
       if (flightPortrait) {
         // Frame the entire island rather than cropping two pillars and the flight path.
@@ -83,8 +94,8 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
       if (scene === 'atlas') drawAtlas(base, portrait)
       else WORLD_ART[scene](base, flags)
       base.restore()
+      terrain.current = { canvas: background, key }
       if (scene === 'fishing') canvas.dataset.timePhase = flags.timePhase
-      paint()
     }
     const refreshTime = () => {
       if (scene !== 'fishing') return
@@ -92,25 +103,29 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
       if (phase === flags.timePhase) return
       flags.timePhase = phase
       rebuild()
+      paint()
     }
     const tick = (now: number) => {
       if (disposed) return
-      if (!last) last = now
-      if (now - last >= 1000 / 24) {
+      if (now >= nextPaint) {
         elapsed.current += Math.min(now - last, 100) / 1000
         last = now
-        paint()
+        nextPaint += FRAME_INTERVAL * (Math.floor((now - nextPaint) / FRAME_INTERVAL) + 1)
+        paint(now)
       }
       frame = requestAnimationFrame(tick)
     }
     const resume = () => {
       cancelAnimationFrame(frame)
-      last = 0
+      last = performance.now()
+      nextPaint = last + FRAME_INTERVAL
       refreshTime()
-      if (!paused && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick)
-      else paint()
+      if (!paused && !document.hidden && !motion.matches && (scene !== 'furnace' || furnaceEntry)) {
+        frame = requestAnimationFrame(tick)
+      }
     }
     rebuild()
+    paint()
     resume()
     const clock = scene === 'fishing' ? window.setInterval(() => {
       if (!document.hidden) refreshTime()
@@ -118,7 +133,10 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
     // The End needs its entire island in frame during the summoning on phones.
     const resize = scene === 'atlas' || scene === 'flight' ? new ResizeObserver(() => {
       const next = canvas.clientWidth / canvas.clientHeight < 1.2
-      if (next !== portrait || (scene === 'flight' && next && canvas.height !== Math.round(360 * canvas.clientHeight / canvas.clientWidth))) rebuild()
+      if (next !== portrait || (scene === 'flight' && next && canvas.height !== Math.round(360 * canvas.clientHeight / canvas.clientWidth))) {
+        rebuild()
+        paint()
+      }
     }) : null
     resize?.observe(canvas)
     document.addEventListener('visibilitychange', resume)

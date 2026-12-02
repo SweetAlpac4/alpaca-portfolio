@@ -225,7 +225,7 @@
   pointer-events: none;
 }
 .furnace-entry-veil { position: absolute; inset: 0; z-index: 50; background: #080f17; animation: furnace-entry-dark var(--furnace-entry-ms, 2650ms) ease-in both; }
-.flight-entry-veil { position: absolute; inset: 0; z-index: 50; background: #100d1d; animation: flight-entry-dark var(--flight-entry-ms, 8400ms) ease-in both; }
+.flight-entry-veil { position: absolute; inset: 0; z-index: 50; background: #100d1d; animation: flight-entry-dark var(--flight-entry-ms, 10700ms) ease-in both; }
 @keyframes flight-entry-dark {
   0%, 93% { opacity: 0; }
   100% { opacity: 1; }

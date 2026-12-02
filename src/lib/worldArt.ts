@@ -7,7 +7,7 @@ export const WORLD_HEIGHT = 360
 export const SKY_ART = '/img/worlds/sky.webp'
 export const FURNACE_ENTRY_MS = 2650
 export const NETHER_ENTRY_MS = 2800
-export const FLIGHT_ENTRY_MS = 8400
+export const FLIGHT_ENTRY_MS = 10700
 export const FISHING_ENTRY_MS = 1850
 export type WorldId = 'fishing' | 'cave' | 'silent-steps' | 'furnace' | 'nether' | 'flight'
 export type WorldFlags = { hasWardenRod?: boolean; soulFlame?: boolean; dragonReturns?: boolean; timePhase?: FishingTimePhase }
@@ -738,23 +738,32 @@ function sparks(c: Ctx, x: number, y: number, w: number, h: number, t: number, c
   c.globalAlpha = 1
 }
 // Use exactly the minigame's paths, palette and two wing poses.
+function compileDragonPaths(paths: typeof DRAGON_BODY | typeof DRAGON_WING) {
+  return paths.map(({ fill, d }) => ({ fill, path: new Path2D(d) }))
+}
+
+let dragonBody: ReturnType<typeof compileDragonPaths> | undefined
+let dragonWing: ReturnType<typeof compileDragonPaths> | undefined
+
 function dragon(c: Ctx, t: number, x: number, y: number, facing: -1 | 1) {
+  dragonBody ??= compileDragonPaths(DRAGON_BODY)
+  dragonWing ??= compileDragonPaths(DRAGON_WING)
   c.save()
   c.translate(Math.round(x), Math.round(y))
   // Keep the dragon in the distance above the island's pillars.
   const scale = .7
   c.scale(facing * scale, scale)
-  for (const { fill, d } of DRAGON_BODY) {
+  for (const { fill, path } of dragonBody) {
     c.fillStyle = fill
-    c.fill(new Path2D(d))
+    c.fill(path)
   }
   if (Math.floor(t * 4) % 2 === 1) {
     c.translate(0, 2)
     c.scale(1, -.56)
   }
-  for (const { fill, d } of DRAGON_WING) {
+  for (const { fill, path } of dragonWing) {
     c.fillStyle = fill
-    c.fill(new Path2D(d))
+    c.fill(path)
   }
   c.restore()
 }
@@ -808,7 +817,7 @@ export function animateFlightEntry(c: Ctx, seconds: number, skyTop = 0) {
       c.globalAlpha = 1
     }
   })
-  const skyLight = ramp(2.65, .55) * (1 - ramp(4.65, .7))
+  const skyLight = ramp(2.65, .55) * (1 - ramp(5.6, .7))
   if (skyLight > 0) {
     // Broad, stepped light at the top edge makes the source feel overhead.
     // skyTop includes the extra sky in the phone camera, not just logical y=0.
@@ -831,9 +840,9 @@ export function animateFlightEntry(c: Ctx, seconds: number, skyTop = 0) {
     }
   }
   if (t >= 3.25) {
-    const descent = ramp(3.25, 1.65)
+    const descent = ramp(3.25, 2.5)
     const glide = 1 - Math.pow(1 - descent, 3)
-    const travel = ramp(5.05, 2.65) * Math.PI * 2
+    const travel = ramp(5.9, 4.1) * Math.PI * 2
     const x = cx - 24 * (1 - glide) + Math.sin(travel) * 55
     const y = skyTop - 65 + (cy - skyTop + 65) * glide + Math.sin(travel * 2) * 3
     // Enter from above the viewport at full opacity; never materialize midair.
