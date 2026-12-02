@@ -17,7 +17,7 @@
   height: 100dvh;
   display: flex;
   align-items: center;
-  overflow: hidden;
+  overflow: clip;
   scroll-snap-align: start;
   scroll-snap-stop: always;
   isolation: isolate;
@@ -112,11 +112,12 @@
 /* ---------- content ---------- */
 
 .biome__inner {
-  position: relative;
+  position: absolute;
+  top: calc(50% - 14px);
+  left: 50%;
   z-index: 1;
-  width: min(1120px, 92vw);
-  margin: 0 auto;
-  padding: 72px 0 160px;
+  width: var(--biome-width, min(1120px, 92vw));
+  transform: translate(-50%, -50%) scale(var(--biome-scale, .96));
 }
 
 .section-head {
@@ -988,23 +989,11 @@
     max-width: 100%;
   }
 
-  .biome__inner {
-    padding-top: 64px;
-  }
 }
 
 @media (max-width: 760px) {
   .biome {
     align-items: flex-start;
-  }
-
-  .biome__inner {
-    width: min(680px, 92vw);
-    max-height: calc(100dvh - 90px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-top: 66px;
-    padding-bottom: 130px;
   }
 
   .hero__name {
@@ -1093,12 +1082,6 @@
   .credits__letter { overflow-wrap: break-word; }
 }
 @media (pointer: coarse) and (max-width: 760px) {
-  .biome__inner {
-    padding-top: calc(max(8px, env(safe-area-inset-top)) + 60px);
-    padding-bottom: 18px;
-    max-height: calc(100dvh - max(88px, calc(env(safe-area-inset-bottom) + 82px)));
-    overscroll-behavior-y: auto;
-  }
   .music { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px); right: max(8px, env(safe-area-inset-right)); }
   .credits__actions { top: max(72px, calc(env(safe-area-inset-top) + 58px)); left: max(8px, env(safe-area-inset-left)); }
 }

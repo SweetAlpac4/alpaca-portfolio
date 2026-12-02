@@ -1,3 +1,4 @@
+import { ProjectCard } from '../components/ProjectCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Achievement, Project } from '../data/types'
 import { useLang } from '../i18n'
@@ -7,13 +8,14 @@ import { HiddenItem } from '../components/HiddenItem'
 type Props = {
   projects: Project[]
   achievements: Achievement[]
+  active: boolean
 }
 
 type DeepDarkView = 'projects' | 'achievements'
 
 const PER_PAGE = 3
 
-export function DeepDark({ projects, achievements }: Props) {
+export function DeepDark({ projects, achievements, active }: Props) {
   const { t, pick } = useLang()
   const [view, setView] = useState<DeepDarkView>('projects')
   const [page, setPage] = useState(0)
@@ -23,6 +25,7 @@ export function DeepDark({ projects, achievements }: Props) {
     atEnd: true,
   })
   const projectTrackRef = useRef<HTMLDivElement>(null)
+  const prefetched = useRef(new Set<string>())
 
   const updateProjectEdges = useCallback(() => {
     const el = projectTrackRef.current
@@ -56,13 +59,48 @@ export function DeepDark({ projects, achievements }: Props) {
     const card = el.querySelector<HTMLElement>('.project-card')
     const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 16
     const step = card
-      ? card.getBoundingClientRect().width + gap
+      ? card.offsetWidth + gap
       : el.clientWidth * 0.85
     el.scrollBy({ left: direction * step, behavior: 'smooth' })
   }
 
   const pageCount = Math.max(1, Math.ceil(achievements.length / PER_PAGE))
   const currentPage = Math.min(page, pageCount - 1)
+  const moveAchievementPage = useCallback((direction: -1 | 1) => {
+    setPage(previous => Math.max(0, Math.min(pageCount - 1, Math.min(previous, pageCount - 1) + direction)))
+  }, [pageCount])
+
+  useEffect(() => {
+    if (!active || view !== 'achievements') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      moveAchievementPage(event.key === 'ArrowLeft' ? -1 : 1)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [active, moveAchievementPage, view])
+
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (!active || view !== 'achievements' || connection?.saveData) return
+    const timer = window.setTimeout(() => {
+      for (const neighbor of [currentPage + 1, currentPage - 1]) {
+        if (neighbor < 0 || neighbor >= pageCount) continue
+        for (const { thumbnail_url } of achievements.slice(neighbor * PER_PAGE, (neighbor + 1) * PER_PAGE)) {
+          if (!thumbnail_url || prefetched.current.has(thumbnail_url)) continue
+          prefetched.current.add(thumbnail_url)
+          const image = new Image()
+          image.fetchPriority = 'low'
+          image.src = thumbnail_url
+        }
+      }
+    }, 200)
+    return () => window.clearTimeout(timer)
+  }, [achievements, active, currentPage, pageCount, view])
+
   const visibleAchievements = achievements.slice(
     currentPage * PER_PAGE,
     currentPage * PER_PAGE + PER_PAGE,
@@ -147,19 +185,19 @@ export function DeepDark({ projects, achievements }: Props) {
                 <button
                   type="button"
                   className="mc-btn mc-btn--small"
-                  onClick={() => setPage(currentPage - 1)}
+                  onClick={() => moveAchievementPage(-1)}
                   disabled={currentPage === 0}
                   aria-label={t('previous_page')}
                 >
                   ←
                 </button>
-                <span className="pager__label">
+                <span className="pager__label" aria-live="polite">
                   {currentPage + 1} / {pageCount}
                 </span>
                 <button
                   type="button"
                   className="mc-btn mc-btn--small"
-                  onClick={() => setPage(currentPage + 1)}
+                  onClick={() => moveAchievementPage(1)}
                   disabled={currentPage >= pageCount - 1}
                   aria-label={t('next_page')}
                 >
@@ -179,63 +217,7 @@ export function DeepDark({ projects, achievements }: Props) {
               ref={projectTrackRef}
               onScroll={updateProjectEdges}
             >
-              {projects.map((project) => (
-                <article className="project-card" key={project.id}>
-                  <div className="project-card__frame">
-                    {project.image_url ? (
-                      <img
-                        src={project.image_url}
-                        alt={pick(project.title)}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="project-card__placeholder">
-                        <span>{project.year ?? 'Chest'}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="project-card__body">
-                    <h3 className="project-card__title">
-                      {pick(project.title)}
-                    </h3>
-                    <p className="project-card__desc">
-                      {pick(project.description)}
-                    </p>
-
-                    <div className="project-card__tech">
-                      {project.tech.slice(0, 5).map((tech) => (
-                        <span className="chip" key={tech}>
-                          {tech}
-                        </span>
-                      ))}
-                    </div>
-
-                    {(project.demo_url || project.repo_url) && (
-                      <div className="project-card__links">
-                        {project.demo_url && (
-                          <a
-                            href={project.demo_url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {t('live_demo')} →
-                          </a>
-                        )}
-                        {project.repo_url && (
-                          <a
-                            href={project.repo_url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {t('source_code')} →
-                          </a>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </article>
-              ))}
+              {projects.map(project => <ProjectCard key={project.id} project={project} />)}
             </div>
           )
         ) : visibleAchievements.length === 0 ? (
@@ -244,6 +226,7 @@ export function DeepDark({ projects, achievements }: Props) {
           <div className="achievement-grid">
             {visibleAchievements.map((achievement) => {
               const certificate = achievement.certificate_url
+              const thumbnail = achievement.thumbnail_url
               const link = achievement.link_url || certificate
               const title = pick(achievement.title)
 
@@ -258,9 +241,15 @@ export function DeepDark({ projects, achievements }: Props) {
                       aria-label={`${t('view_certificate')}: ${title}`}
                     >
                       <img
-                        src={certificate}
+                        src={thumbnail || certificate}
                         alt={`${t('certificate')} — ${title}`}
-                        loading="lazy"
+                        loading={active ? 'eager' : 'lazy'}
+                        decoding="async"
+                        onError={event => {
+                          if (thumbnail && event.currentTarget.getAttribute('src') !== certificate) {
+                            event.currentTarget.src = certificate
+                          }
+                        }}
                       />
                     </a>
                   ) : (

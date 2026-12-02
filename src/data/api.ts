@@ -73,6 +73,7 @@ function toAchievement(row: Row): Achievement {
     description: loc(row.description),
     year: (row.year as string | null) ?? null,
     certificate_url: contentUrl(row.certificate_url),
+    thumbnail_url: contentUrl(row.thumbnail_url),
     link_url: contentUrl(row.link_url),
     published: bool(row.published, true),
     sort_order: num(row.sort_order),

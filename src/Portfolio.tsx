@@ -28,6 +28,29 @@ import { Nether } from './sections/Nether'
 import { TheEnd } from './sections/TheEnd'
 import { Credits } from './sections/Credits'
 
+function fitBiome(content: HTMLElement, width: number, height: number) {
+  const availableWidth = Math.min(1120, width * .92)
+  const availableHeight = Math.max(1, height - 148)
+  const measure = (scale: number) => {
+    content.style.setProperty('--biome-width', `${Math.min(1120, Math.round(availableWidth / scale))}px`)
+    return content.offsetHeight * scale
+  }
+
+  let scale = .96
+  const initialHeight = measure(scale)
+  if (initialHeight > availableHeight) {
+    let low = scale * availableHeight / initialHeight
+    let high = scale
+    for (let step = 0; step < 6; step++) {
+      const candidate = (low + high) / 2
+      if (measure(candidate) <= availableHeight) low = candidate
+      else high = candidate
+    }
+    scale = Math.min(low, availableHeight / (measure(low) / low))
+  }
+  content.style.setProperty('--biome-scale', String(scale))
+}
+
 export function Portfolio() {
   const { t, pick, lang } = useLang()
   const { data, isLoading } = useContent()
@@ -94,6 +117,27 @@ export function Portfolio() {
     }
   }, [gameWorld, travel])
 
+  useLayoutEffect(() => {
+    const world = worldRef.current
+    if (!world) return
+    const sections = Array.from(world.querySelectorAll<HTMLElement>('.biome__inner'))
+    const sizes = new WeakMap<HTMLElement, string>()
+    const fit = () => {
+      const { clientWidth: width, clientHeight: height } = world
+      for (const section of sections) {
+        const key = `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`
+        if (sizes.get(section) === key) continue
+        fitBiome(section, width, height)
+        sizes.set(section, `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`)
+      }
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(world)
+    for (const section of sections) observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
     for (const source of ['/img/worlds/sky.webp', '/img/worlds/cloud.webp']) {
       const image = new Image()
@@ -148,6 +192,7 @@ export function Portfolio() {
       const target = event.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
       if (target?.isContentEditable) return
+      if (target?.closest('.skill-projects[open]')) return
       if (!entered || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       if (travel) return
       if (document.querySelector('[data-entering-fishing="true"], [data-entering-mine="true"], [data-entering-passage="true"], [data-entering-furnace="true"], [data-entering-nether="true"], [data-entering-flight="true"]')) return
@@ -235,8 +280,13 @@ export function Portfolio() {
           <Cave
             education={content.experiences.filter(item => item.kind === 'education')}
             skills={content.skills}
+            projects={content.projects}
           />
-          <DeepDark projects={content.projects} achievements={content.achievements} />
+          <DeepDark
+            projects={content.projects}
+            achievements={content.achievements}
+            active={entered && SECTIONS[active].id === 'deep-dark' && !bookOpen && !mapOpen && !gameWorld && !gameOpen && !travel}
+          />
           <Nether experiences={content.experiences} />
           <TheEnd profile={content.profile} socials={content.socials} />
           <Credits

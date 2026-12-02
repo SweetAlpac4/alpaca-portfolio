@@ -59,6 +59,7 @@ const en = {
   about_me: 'About me',
   education: 'Education',
   skills: 'Skills',
+  skill_projects: 'Projects using',
   cave_sub: 'Cave — where knowledge is mined, one ore at a time.',
   deepdark_sub:
     'Deep below the surface, each chest holds something built with care.',
@@ -404,6 +405,7 @@ const id: Record<keyof typeof en, string> = {
   about_me: 'Tentang saya',
   education: 'Pendidikan',
   skills: 'Keahlian',
+  skill_projects: 'Proyek yang memakai',
   cave_sub: 'Cave — tempat ilmu ditambang, satu bijih demi satu bijih.',
   deepdark_sub:
     'Jauh di bawah permukaan, setiap peti menyimpan sesuatu yang dibangun dengan hati-hati.',

@@ -40,6 +40,7 @@ export interface Achievement {
   description: Localized
   year: string | null
   certificate_url: string | null
+  thumbnail_url?: string | null
   link_url: string | null
   published: boolean
   sort_order: number

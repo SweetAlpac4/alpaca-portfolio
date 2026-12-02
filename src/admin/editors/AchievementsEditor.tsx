@@ -158,7 +158,11 @@ export function AchievementsEditor() {
             label="Certificate image"
             folder="achievements"
             value={(draft.certificate_url as string | null) ?? null}
-            onChange={(url) => set('certificate_url', url)}
+            onChange={(url) => setDraft(current => current && {
+              ...current,
+              certificate_url: url,
+              ...(current.thumbnail_url && current.certificate_url !== url ? { thumbnail_url: null } : {}),
+            })}
           />
 
           <label className="switch">

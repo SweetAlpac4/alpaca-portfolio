@@ -1,4 +1,5 @@
-# Jangan deploy aset mentah dan hasil build lokal.
+# Jangan deploy aset mentah, dokumen pribadi, dan hasil build lokal.
+_private-imports/
 reference/
 dist/
 .env.local

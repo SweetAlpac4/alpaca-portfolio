@@ -6,6 +6,9 @@ dist/
 *.local
 .DS_Store
 
+# Impor lokal berisi sertifikat/dokumen pribadi — jangan pernah di-commit
+_private-imports/
+
 # Aset mentah
 reference/**/*.png
 reference/**/*.jpg
