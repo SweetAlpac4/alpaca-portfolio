@@ -11,8 +11,8 @@ content without code.
 | # | Biome | Content |
 |---|---|---|
 | 01 | Overworld | Introduction, name, photo, about me |
-| 02 | Cave | Education, skills (ore tiers) |
-| 03 | Deep Dark | Projects & achievements |
+| 02 | Cave | Education, skills (ore tiers), projects that use each skill |
+| 03 | Deep Dark | Projects & achievements (certificate previews) |
 | 04 | Nether | Organizations & experiences |
 | 05 | The End | Contact & social media |
 | 06 | Credits | Closing credits |
@@ -66,6 +66,7 @@ returning id;
 
 9. Apply the [access restriction migration](supabase/migrations/20261126050913_restrict_portfolio_access.sql) in the SQL Editor. Then deploy the matching frontend. For login protection, check Supabase Auth rate limits and enable leaked password rejection if it is available on the project plan.
 10. Before deploying the updated admin, apply [atomic admin reorder](supabase/migrations/20261129033231_atomic_admin_reorder.sql). Reordering uses one admin-only RPC transaction and rejects stale lists. Without this migration, reorder shows an error and leaves the rows unchanged.
+11. For lighter certificate cards, apply [achievement thumbnails](supabase/migrations/20261202194402_achievement_thumbnail_urls.sql). It adds the optional `thumbnail_url` column; without it, cards fall back to the full `certificate_url` image.
 
 Migration `0001` creates the tables, RLS policies, storage policies, and starter content
 (3 projects, 8 skills, 3 experiences, 4 socials). `0002` adds the
@@ -87,7 +88,13 @@ Note: Deep Dark shows **all published projects** in a horizontal row — 3 visib
 at once on desktop, the rest paged with the ←/→ buttons or by swiping. **3 achievements
 per page** (←/→ buttons if there are more than 3).
 Use the ↑/↓ buttons to reorder. Certificates are uploaded via
-**Admin → Achievements → Certificate image**.
+**Admin → Achievements → Certificate image**. When the optional `thumbnail_url`
+is set, the grid loads that lighter WebP preview and opens the full certificate;
+otherwise it shows the certificate image directly.
+
+Skills in Cave become clickable (↗) when a project's `tech` list contains the same
+text as the skill name (case-insensitive). Clicking one opens that skill's project
+cards; browse them with ←/→ or by hovering, and select a card to flip it.
 
 ## Structure
 
@@ -96,7 +103,7 @@ src/
 ├── main.tsx / App.tsx / Portfolio.tsx
 ├── data/           # types, fetch, fallback, sections
 ├── i18n/           # EN/ID dictionary + LanguageProvider
-├── components/     # loading, hotbar, music, toast, icons
+├── components/     # loading, hotbar, music, toast, icons, project cards
 ├── sections/       # Overworld, Cave, DeepDark, Nether, TheEnd, Credits
 ├── admin/          # login, dashboard, editors, form components
 ├── styles/         # site, minigame, and admin styles
@@ -294,6 +301,10 @@ The Silent Steps entrance and board use their own sound design:
 
 Add the `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables
 in the hosting dashboard.
+
+Local working files in `_private-imports/` (raw certificate scans and import
+scripts) are ignored by both Git and Vercel, so they never reach the repository
+or a deployment. Certificate originals are served from Supabase Storage.
 
 ## Commands
 
