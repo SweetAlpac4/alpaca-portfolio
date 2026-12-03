@@ -4,18 +4,18 @@ A personal portfolio website with a Minecraft theme. Biome-based scroll snapping
 "Loading world" style loading screen, bilingual (EN/ID), and an admin panel to edit
 content without code.
 
-[Minigames](#minigames) · [Achievement Book](#achievement-book) · [Run locally](#running-locally) · [Deployment](#deploy)
+[Live portfolio](https://www.alpaca.web.id/) · [Minigames](#minigames) · [Achievement Book](#achievement-book) · [Run locally](#running-locally) · [Deployment](#deploy)
 
 ## Sections
 
 | # | Biome | Content |
 |---|---|---|
-| 01 | Overworld | Introduction, name, photo, about me |
+| 01 | Overworld | Introduction, clickable role titles, profile card |
 | 02 | Cave | Education, skills (ore tiers), projects that use each skill |
 | 03 | Deep Dark | Projects & achievements (certificate previews) |
 | 04 | Nether | Organizations & experiences |
 | 05 | The End | Contact & social media |
-| 06 | Credits | Closing credits |
+| 06 | Credits | Closing roll and thanks to registered discoverers |
 
 ## Stack
 
@@ -43,8 +43,11 @@ VITE_SUPABASE_URL=https://xxxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 
-Without the env vars, the site still runs using fallback content (admin login
-will not work).
+Without the env vars, the site still runs using fallback content. Admin sign-in
+and ticket redemption require a configured Supabase project.
+
+When running the Vite dev server on localhost, the Achievement Book starts
+complete. Credits displays a demo discoverer if the Hall of Discovery is empty.
 
 ## Supabase setup
 
@@ -71,7 +74,7 @@ returning id;
 
 Migration `0001` creates the tables, RLS policies, storage policies, and starter content
 (3 projects, 8 skills, 3 experiences, 4 socials). `0002` adds the
-`achievements` table for competition certificates. The last migration restricts content
+`achievements` table for competition certificates. The access restriction migration limits content
 changes, draft reads, and media uploads to the admin. Files in the public bucket can be
 accessed via URL, including images used in drafts.
 
@@ -80,7 +83,10 @@ accessed via URL, including images used in drafts.
 - URL: `/admin`
 - Log in with the account created in Supabase Auth.
 - Tabs: Profile, Projects, Achievements, Skills, Experience, Socials, Settings.
-- Every text field has an **EN** and an **ID** tab.
+- Localized fields have **EN** and **ID** tabs.
+- Set **Profile → Overworld titles** with one title per line. The first title appears
+  on load. Click the title to cycle through the list with the Minecraft-style
+  enchantment animation. The titles use the same responsive Monocraft size.
 - Upload images directly from the browser; they are compressed to WebP (max 1600px) before
   reaching Supabase Storage.
 - Changes appear on the site immediately (no rebuild).
@@ -258,7 +264,13 @@ Open the book icon at the top or press `E`. The **29 achievements** can be brows
 
 ### Credits and completion
 
-Complete every entry in the book, watch the normal credits, and stay on the Credits screen for **15 more seconds** to see a hidden message. With reduced motion enabled, scroll to the end of the credits to start the wait.
+Complete every entry in the book and stay on the Credits screen for **47 seconds**
+with the tab visible to reveal a hidden message. It rises from the bottom and
+settles in place. With reduced motion enabled, it appears without the rising animation.
+You can scroll back to the previous biome at any point.
+
+The closing roll thanks players who registered for the Hall of Discovery.
+The Alpaca Protocol has 10 tickets. Each claim token can be redeemed once.
 
 ### Saved progress
 
@@ -298,7 +310,8 @@ The Silent Steps entrance and board use their own sound design:
 ## Deploy
 
 - **Netlify**: `netlify.toml` already contains the build command + SPA redirect.
-- **Vercel**: `vercel.json` already routes `/admin/*` to the SPA.
+- **Vercel**: Pushing to `main` triggers a production deploy. `vercel.json` routes
+  `/admin/*` to the SPA.
 
 Add the `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables
 in the hosting dashboard.
