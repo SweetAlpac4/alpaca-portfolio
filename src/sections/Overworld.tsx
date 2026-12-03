@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Profile } from '../data/types'
+import { DEFAULT_OVERWORLD_ROLES } from '../data/profileRoles'
 import { useLang } from '../i18n'
 import { BiomeBackground } from '../components/BiomeBackground'
 import { BiomeIcon } from '../components/BiomeIcon'
@@ -10,20 +11,9 @@ type Props = {
   onNavigate: (index: number) => void
 }
 
-const ROLES = [
-  'IoT Developer',
-  'Cybersecurity Enthusiast',
-  'Ado Enjoyer',
-  'Radiohead Listener',
-  'Alpaca Fans #1',
-  'Yang Mulia Maha Kaisar Alpaca',
-  'I love Laufey',
-  'Waterloo University Prepare Yourself for Me',
-  'HIDUP JOK- motor',
-]
 const ENCHANTMENT_SYMBOLS = Array.from('ᔑʖᓵ↸ᒷ⎓⊣⍑╎⋮ꖌꖎᒲリᑑ∷ᓭ⚍⍊∴⨅')
 
-function InteractiveRole() {
+function InteractiveRole({ roles }: { roles: string[] }) {
   const { t } = useLang()
   const [index, setIndex] = useState(0)
   const [cipher, setCipher] = useState('')
@@ -36,13 +26,13 @@ function InteractiveRole() {
   function nextRole() {
     if (timer.current !== null) return
 
-    const nextIndex = (index + 1) % ROLES.length
+    const nextIndex = (index + 1) % roles.length
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setIndex(nextIndex)
       return
     }
 
-    const next = ROLES[nextIndex]
+    const next = roles[nextIndex]
     const start = performance.now()
     const duration = 1400
     const update = () => {
@@ -66,14 +56,18 @@ function InteractiveRole() {
     update()
   }
 
+  if (roles.length === 1) {
+    return <p className="hero__role">{roles[0]}</p>
+  }
+
   return (
     <button
       type="button"
       className="hero__role"
       onClick={nextRole}
     >
-      <span aria-hidden="true">{cipher || ROLES[index]}</span>
-      <span className="sr-only" aria-live="polite">{ROLES[index]}</span>
+      <span aria-hidden="true">{cipher || roles[index]}</span>
+      <span className="sr-only" aria-live="polite">{roles[index]}</span>
       <span className="sr-only"> · {t('next_role')}</span>
     </button>
   )
@@ -82,6 +76,7 @@ function InteractiveRole() {
 export function Overworld({ profile, onNavigate }: Props) {
   const { t, pick } = useLang()
   const [showPortfolio, setShowPortfolio] = useState(false)
+  const roles = profile.overworldRoles ?? DEFAULT_OVERWORLD_ROLES
   const cvUrl = profile.resume_url?.trim() || '/cv.pdf'
 
   return (
@@ -95,7 +90,7 @@ export function Overworld({ profile, onNavigate }: Props) {
           <div>
             <p className="eyebrow">01 — {t('nav_overworld')}</p>
             <h1 className="hero__name">{pick(profile.name)}</h1>
-            <InteractiveRole />
+            <InteractiveRole key={JSON.stringify(roles)} roles={roles} />
             <p className="hero__tagline">{pick(profile.tagline)}</p>
           </div>
 

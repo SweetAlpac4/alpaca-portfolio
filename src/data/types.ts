@@ -10,6 +10,7 @@ export interface Profile {
   id: string
   name: Localized
   role: Localized
+  overworldRoles?: string[]
   tagline: Localized
   bio: Localized
   location: Localized

@@ -4,6 +4,7 @@ import { fetchSingle, upsertRow, type AdminRow } from '../api'
 import { BilingualField } from '../components/BilingualField'
 import { ImageUpload } from '../components/ImageUpload'
 import { loc, type Localized } from '../../data/types'
+import { DEFAULT_OVERWORLD_ROLES, readOverworldRoles } from '../../data/profileRoles'
 
 const blank: AdminRow = {
   name: { en: '', id: '' },
@@ -24,12 +25,14 @@ export function ProfileEditor() {
   })
 
   const [draft, setDraft] = useState<AdminRow>(blank)
+  const [overworldRoles, setOverworldRoles] = useState(DEFAULT_OVERWORLD_ROLES.join('\n'))
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!data) return
+    setOverworldRoles(readOverworldRoles(data.role).join('\n'))
     setDraft({
       ...data,
       name: loc(data.name),
@@ -50,12 +53,20 @@ export function ProfileEditor() {
   const setLocalized = (key: string, value: Localized) => set(key, value)
 
   const save = async () => {
+    const titles = overworldRoles.split('\n').map((title) => title.trim()).filter(Boolean)
+    if (!titles.length) {
+      setStatus('')
+      setError('Enter at least one Overworld title.')
+      return
+    }
+
     setBusy(true)
     setError('')
     setStatus('')
     try {
       await upsertRow('profile', {
         ...draft,
+        role: { ...loc(draft.role), overworld_titles: titles },
         updated_at: new Date().toISOString(),
       })
       await queryClient.invalidateQueries({ queryKey: ['admin', 'profile'] })
@@ -106,6 +117,20 @@ export function ProfileEditor() {
         value={loc(draft.role)}
         onChange={(value) => setLocalized('role', value)}
       />
+      <div className="field">
+        <label htmlFor="profile-overworld-roles">Overworld titles</label>
+        <textarea
+          id="profile-overworld-roles"
+          className="textarea"
+          rows={6}
+          value={overworldRoles}
+          aria-describedby="profile-overworld-roles-hint"
+          onChange={(event) => setOverworldRoles(event.target.value)}
+        />
+        <p id="profile-overworld-roles-hint" className="muted">
+          Enter one title per line. The first title appears when the page opens, then each click shows the next.
+        </p>
+      </div>
       <BilingualField
         label="Tagline"
         value={loc(draft.tagline)}

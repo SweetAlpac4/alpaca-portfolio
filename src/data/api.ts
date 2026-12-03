@@ -2,6 +2,7 @@ import { contentUrl } from '../lib/contentUrl'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { fallbackContent } from './fallback'
+import { readOverworldRoles } from './profileRoles'
 import {
   loc,
   type Achievement,
@@ -39,6 +40,7 @@ function toProfile(row: Row): Profile {
     id: str(row.id),
     name: loc(row.name),
     role: loc(row.role),
+    overworldRoles: readOverworldRoles(row.role),
     tagline: loc(row.tagline),
     bio: loc(row.bio),
     location: loc(row.location),
