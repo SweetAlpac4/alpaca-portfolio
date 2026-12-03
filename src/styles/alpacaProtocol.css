@@ -1,0 +1,79 @@
+.protocol-hall {
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #e0d7f4;
+}
+
+.protocol-hall li { margin-top: .3rem; overflow-wrap: anywhere; }
+
+.protocol {
+  color-scheme: dark;
+  color: #d3e1d9;
+  background-color: #080e11;
+  background-image: radial-gradient(ellipse at 65% 0%, #102926 0%, transparent 65%);
+  font-size: .93rem;
+  line-height: 1.5;
+}
+
+.protocol--chamber {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 32px), 480px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid #31534e;
+  box-shadow: 0 0 0 4px #070d10, 0 20px 80px #000;
+  overflow: auto;
+  animation: letter-arrives .55s ease-out both;
+}
+
+.protocol--chamber::backdrop { background: rgb(2 5 9 / 94%); }
+
+.protocol__content {
+  position: relative;
+  padding: clamp(22px, 6vw, 44px);
+  border-top: 3px solid #5c9789;
+}
+
+.protocol__content h1,
+.protocol__content h2 {
+  color: #e6f6e7;
+  font-size: clamp(1.45rem, 5vw, 2.35rem);
+  line-height: 1.15;
+  margin-block: .45rem;
+}
+
+.protocol__mark { color: #9ac0b4; text-transform: uppercase; letter-spacing: .25em; font-size: .7rem; }
+.protocol__caption { color: #a0b5ae; font-size: .79rem; }
+.protocol__content form { display: grid; gap: 1rem; margin-top: 1.6rem; }
+.protocol__content label { display: grid; gap: .4rem; color: #c9ddd6; }
+.protocol__content input {
+  width: 100%;
+  min-width: 0;
+  padding: .7rem;
+  background: #040a0c;
+  border: 1px solid #416661;
+  color: #e6f6e7;
+  border-radius: 0;
+  font-size: 1rem;
+}
+
+.protocol__content button {
+  width: fit-content;
+  padding: .55rem .85rem;
+  background: #17312f;
+  color: #e6f6e7;
+  border: 1px solid #689d8e;
+}
+
+.protocol__content button:disabled { opacity: .65; }
+.protocol__content :focus-visible { outline: 2px solid #a6e5d4; outline-offset: 3px; }
+.protocol__content .protocol__close { position: absolute; right: 10px; top: 10px; background: none; border-color: transparent; }
+.protocol__error { color: #ffc4ac; overflow-wrap: anywhere; }
+.protocol__receipt { display: grid; gap: .65rem; margin-top: 1.2rem; color: #b5eee0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .protocol--chamber { animation: none; }
+}

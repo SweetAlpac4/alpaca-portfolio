@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { SECTIONS } from '../data/sections'
 import { useLang } from '../i18n'
 import { BiomeIcon } from './BiomeIcon'
@@ -6,14 +7,32 @@ type Props = {
   active: number
   progress: number
   onSelect: (index: number) => void
+  onDiscovery?: () => void
 }
 
 export function Hotbar({
   active,
   progress,
   onSelect,
+  onDiscovery,
 }: Props) {
   const { t } = useLang()
+  const darkPresses = useRef<number[]>([])
+  function select(index: number) {
+    onSelect(index)
+    if (!onDiscovery || SECTIONS[index].id !== 'deep-dark') {
+      darkPresses.current = []
+      return
+    }
+    const now = performance.now()
+    darkPresses.current = darkPresses.current.filter(time => now - time <= 5000)
+    darkPresses.current.push(now)
+    if (darkPresses.current.length === 3) {
+      darkPresses.current = []
+      onDiscovery()
+    }
+  }
+
   const percent = Math.round(Math.max(0, Math.min(1, progress)) * 100)
   return (
     <>
@@ -31,7 +50,7 @@ export function Hotbar({
               key={section.id}
               type="button"
               className={`hotbar__slot${index === active ? ' hotbar__slot--active' : ''}`}
-              onClick={() => onSelect(index)}
+              onClick={() => select(index)}
               aria-label={t(section.labelKey)}
               aria-current={index === active ? 'true' : undefined}
             >

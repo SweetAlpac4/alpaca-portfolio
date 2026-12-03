@@ -12,6 +12,7 @@ import './styles/achievements.css'
 import './styles/fishing.css'
 import './styles/nether.css'
 import './styles/cave.css'
+import './styles/alpacaProtocol.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

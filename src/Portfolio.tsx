@@ -27,6 +27,8 @@ import { DeepDark } from './sections/DeepDark'
 import { Nether } from './sections/Nether'
 import { TheEnd } from './sections/TheEnd'
 import { Credits } from './sections/Credits'
+import { DiscoveryRegistration } from './components/AlpacaProtocol'
+import { canReadAfterword } from './lib/features'
 
 function fitBiome(content: HTMLElement, width: number, height: number) {
   const availableWidth = Math.min(1120, width * .92)
@@ -72,6 +74,7 @@ export function Portfolio() {
   const [progress, setProgress] = useState(0)
   const [toast, setToast] = useState(false)
   const [debug, setDebug] = useState(false)
+  const [discoveryOpen, setDiscoveryOpen] = useState(false)
   const [bookOpen, setBookOpen] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [gameWorld, setGameWorld] = useState<GameWorldId | null>(null)
@@ -79,6 +82,8 @@ export function Portfolio() {
   const [travel, setTravel] = useState<{ destination: GameWorldId; effect: TravelEffect } | null>(null)
   const [viewport, setViewport] = useState({ w: 0, h: 0 })
 
+  const discoveryEligible = canReadAfterword(unlocked)
+  const launchDiscovery = discoveryEligible ? () => setDiscoveryOpen(true) : undefined
   const artifactsFound = ARTIFACTS.filter((achievement) =>
     unlocked.has(achievement.id),
   ).length
@@ -293,14 +298,15 @@ export function Portfolio() {
             name={pick(content.profile.name)}
             role={pick(content.profile.role)}
             credits={content.settings.credits}
-            active={!gameWorld && active === SECTIONS.length - 1}
+            active={entered && !gameWorld && active === SECTIONS.length - 1}
+            uncovered={!bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
             onRespawn={() => goTo(0)}
           />
         </div>
 
         <LanguageToggle onOpenBook={openBook} found={unlocked.size} total={ACHIEVEMENTS.length} />
         <MusicControls />
-        <Hotbar active={active} progress={progress} onSelect={goTo} />
+        <Hotbar active={active} progress={progress} onSelect={goTo} onDiscovery={launchDiscovery} />
         {entered && <MapButton buttonRef={mapButton} onClick={openMap} />}
         <AdvancementToast show={toast} title={`${t('entering')} ${t(current.labelKey)}`} biome={current.id} />
       </div>
@@ -308,6 +314,7 @@ export function Portfolio() {
       <div className={gameWorld ? 'game-world-toasts' : undefined}>
         <AchievementToast achievement={announcement} offset={toast && !gameWorld} />
       </div>
+      {discoveryEligible && discoveryOpen && <DiscoveryRegistration onClose={() => setDiscoveryOpen(false)} />}
       <AchievementBook open={bookOpen} onClose={closeBook} />
 
       {gameWorld && (

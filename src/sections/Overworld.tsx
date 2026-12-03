@@ -5,12 +5,14 @@ import { useLang } from '../i18n'
 import { BiomeBackground } from '../components/BiomeBackground'
 import { BiomeIcon } from '../components/BiomeIcon'
 import { HiddenItem } from '../components/HiddenItem'
+import { isLocalProtocol, SIGNAL } from '../lib/alpacaProtocol'
 
 type Props = {
   profile: Profile
   onNavigate: (index: number) => void
 }
 
+const SIGNAL_CHANCE = 0.004
 const ENCHANTMENT_SYMBOLS = Array.from('ᔑʖᓵ↸ᒷ⎓⊣⍑╎⋮ꖌꖎᒲリᑑ∷ᓭ⚍⍊∴⨅')
 
 function InteractiveRole({ roles }: { roles: string[] }) {
@@ -18,6 +20,8 @@ function InteractiveRole({ roles }: { roles: string[] }) {
   const [index, setIndex] = useState(0)
   const [cipher, setCipher] = useState('')
   const timer = useRef<number | null>(null)
+  const sawLocalSignal = useRef(false)
+  const [signalVisible, setSignalVisible] = useState(false)
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearInterval(timer.current)
@@ -26,13 +30,24 @@ function InteractiveRole({ roles }: { roles: string[] }) {
   function nextRole() {
     if (timer.current !== null) return
 
-    const nextIndex = (index + 1) % roles.length
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const nextShowsSignal = !signalVisible && (
+      isLocalProtocol ? !sawLocalSignal.current : Math.random() < SIGNAL_CHANCE
+    )
+    if (nextShowsSignal && isLocalProtocol) sawLocalSignal.current = true
+    const nextIndex = nextShowsSignal ? index : (index + 1) % roles.length
+    if (roles.length === 1 && !nextShowsSignal && !signalVisible) return
+
+    const next = nextShowsSignal ? SIGNAL : roles[nextIndex]
+    function showNext() {
       setIndex(nextIndex)
+      setSignalVisible(nextShowsSignal)
+      setCipher('')
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      showNext()
       return
     }
 
-    const next = roles[nextIndex]
     const start = performance.now()
     const duration = 1400
     const update = () => {
@@ -40,8 +55,7 @@ function InteractiveRole({ roles }: { roles: string[] }) {
       if (progress >= 1) {
         if (timer.current !== null) window.clearInterval(timer.current)
         timer.current = null
-        setIndex(nextIndex)
-        setCipher('')
+        showNext()
         return
       }
 
@@ -56,18 +70,14 @@ function InteractiveRole({ roles }: { roles: string[] }) {
     update()
   }
 
-  if (roles.length === 1) {
-    return <p className="hero__role">{roles[0]}</p>
-  }
-
   return (
     <button
       type="button"
       className="hero__role"
       onClick={nextRole}
     >
-      <span aria-hidden="true">{cipher || roles[index]}</span>
-      <span className="sr-only" aria-live="polite">{roles[index]}</span>
+      <span aria-hidden="true">{cipher || (signalVisible ? SIGNAL : roles[index])}</span>
+      <span className="sr-only" aria-live="polite">{signalVisible ? SIGNAL : roles[index]}</span>
       <span className="sr-only"> · {t('next_role')}</span>
     </button>
   )

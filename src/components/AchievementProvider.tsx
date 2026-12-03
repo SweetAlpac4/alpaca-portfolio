@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { isLocalProtocol } from '../lib/alpacaProtocol'
 import {
   ACHIEVEMENTS,
   ARTIFACTS,
@@ -29,7 +30,9 @@ type AchievementContextValue = {
 const AchievementContext = createContext<AchievementContextValue | null>(null)
 
 export function AchievementProvider({ children }: { children: ReactNode }) {
-  const [unlocked, setUnlocked] = useState<Set<AchievementId>>(() => loadUnlocked())
+  const [unlocked, setUnlocked] = useState<Set<AchievementId>>(() => isLocalProtocol
+    ? new Set(ACHIEVEMENTS.map(({ id }) => id))
+    : loadUnlocked())
   const [announcement, setAnnouncement] = useState<AchievementDef | null>(null)
   const unlockedRef = useRef(unlocked)
   const queueRef = useRef<AchievementDef[]>([])
