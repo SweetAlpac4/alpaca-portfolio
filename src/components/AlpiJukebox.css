@@ -118,6 +118,9 @@
     animation: mayreel-float 1.7s steps(6, end) infinite;
   }
   .mayreel__expression::after { animation-delay: -.85s; }
+  .mayreel[data-sleeping="true"] .mayreel__fallback img {
+    animation: mayreel-breathe 2.4s ease-in-out infinite;
+  }
   .mayreel[data-playing="true"][data-idle-ready="false"] .mayreel__fallback img {
     transform-origin: 50% 65%;
     animation: mayreel-bounce 1.2s step-end infinite;
@@ -125,6 +128,9 @@
   .mayreel[data-cycle="true"] .mayreel__pose--idle { animation: mayreel-idle 9s step-end infinite; }
   .mayreel[data-cycle="true"] .mayreel__pose--cheer { animation: mayreel-cheer 9s step-end infinite; }
   .mayreel[data-cycle="true"] .mayreel__pose--alpaca { animation: mayreel-alpaca 9s step-end infinite; }
+}
+@keyframes mayreel-breathe {
+  50% { scale: 1.025 1.08; }
 }
 @keyframes mayreel-float {
   0% { opacity: 0; transform: translateY(2px); }

@@ -34,10 +34,10 @@ const fanKitPoses = [
   { name: 'alpaca', url: 'https://lh3.googleusercontent.com/d/1pfxBVYFUKY3SW0LAalvNiDYcbWN6_fSe', flag: 4 },
 ] as const
 
-function MayreelSprite({ demo, playing, sleeping }: { demo: boolean; playing: boolean; sleeping: boolean }) {
+function MayreelSprite({ demo, sleeping }: { demo: boolean; sleeping: boolean }) {
   const [loaded, setLoaded] = useState(0)
   return (
-    <span className="mayreel" aria-hidden="true" data-playing={playing} data-sleeping={sleeping} data-idle-ready={Boolean(loaded & 1)} data-cycle={loaded === 7}>
+    <span className="mayreel" aria-hidden="true" data-playing={!sleeping} data-sleeping={sleeping} data-idle-ready={Boolean(loaded & 1)} data-cycle={loaded === 7}>
       <span className="mayreel__fallback">
         <img src="/img/mayreel-jukebox.png" alt="" draggable={false} />
       </span>
@@ -46,7 +46,7 @@ function MayreelSprite({ demo, playing, sleeping }: { demo: boolean; playing: bo
           <img src={url} alt="" draggable={false} referrerPolicy="no-referrer" onLoad={() => setLoaded(bits => bits | flag)} />
         </span>
       ))}
-      {(playing || sleeping) && <span className="mayreel__expression" />}
+      <span className="mayreel__expression" />
     </span>
   )
 }
@@ -55,7 +55,7 @@ export function AlpiJukebox() {
   const { lang } = useLang()
   const id = lang === 'id'
   const demo = new URLSearchParams(window.location.search).get('jukebox') === 'demo'
-  const [track, setTrack] = useState<Track | null | undefined>(demo ? demoTrack : undefined)
+  const [playback, setPlayback] = useState<Track | null | undefined>(demo ? demoTrack : undefined)
 
   useEffect(() => {
     if (demo) return
@@ -72,15 +72,15 @@ export function AlpiJukebox() {
       try {
         const res = await fetch('/api/jukebox', { signal: controller.signal })
         if (res.status === 204) {
-          if (!controller.signal.aborted) setTrack(null)
+          if (!controller.signal.aborted) setPlayback(null)
           return
         }
         if (!res.ok) throw new Error('Jukebox unavailable')
         const data: unknown = await res.json()
-        if (!controller.signal.aborted) setTrack(isTrack(data) ? data : undefined)
+        if (!controller.signal.aborted) setPlayback(isTrack(data) ? data : undefined)
       } catch {
         // Avoid displaying stale playback, including after a private session starts.
-        if (!controller.signal.aborted) setTrack(undefined)
+        if (!controller.signal.aborted) setPlayback(undefined)
         delay = retryInterval
       } finally {
         if (!controller.signal.aborted) timer = window.setTimeout(refresh, delay)
@@ -104,17 +104,15 @@ export function AlpiJukebox() {
     }
   }, [demo])
 
-  if (track === undefined) return null
+  if (playback === undefined) return null
 
-  const playing = track?.playing ?? false
+  const track = playback?.playing ? playback : null
   const status = !track ? (id ? 'Mayreel lagi tidur' : 'Mayreel is asleep')
     : demo ? (id ? 'Spotify Nabil · Demo' : 'Nabil’s Spotify · Demo')
-    : playing ? (id ? 'Nabil lagi dengerin' : 'Nabil is listening')
-      : (id ? 'Spotify Nabil · Dijeda' : 'Nabil’s Spotify · Paused')
-  const shortStatus = demo ? 'Nabil · Demo' : playing ? (id ? 'Nabil dengerin' : 'Nabil listening')
-    : (id ? 'Nabil · Dijeda' : 'Nabil · Paused')
+    : (id ? 'Nabil lagi dengerin' : 'Nabil is listening')
+  const shortStatus = demo ? 'Nabil · Demo' : (id ? 'Nabil dengerin' : 'Nabil listening')
   const open = id ? 'Mayreel: buka di Spotify (tab baru)' : 'Mayreel: open in Spotify (new tab)'
-  const sprite = <MayreelSprite demo={demo} playing={playing} sleeping={!track} />
+  const sprite = <MayreelSprite demo={demo} sleeping={!track} />
 
   return (
     <aside className="alpi-jukebox" aria-label={status}>
