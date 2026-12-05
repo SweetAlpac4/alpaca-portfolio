@@ -102,31 +102,42 @@ export function AlpiJukebox() {
         </p>
       </div>
       <a className="alpi-jukebox__open" href={track.url ?? 'https://open.spotify.com/'} target="_blank" rel="noreferrer" aria-label={open} title={open}>
-        <svg viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true">
-          <path fill="#132825" d="M4 2h5v3h6V2h5v11h-2v2h2v2h2v6H2v-6h2v-2h2v-2H4z" />
-          <path fill="#9b8068" d="M5 3h3v5H5zm11 0h3v5h-3z" />
-          <path fill="#f6ecda" d="M6 4h2v3h8V4h2v9h-2v3H8v-3H6z" />
-          <path fill="#dac6a7" d="M8 11h8v4H8zm-2-7h1v2H6zm11 0h1v2h-1z" />
-          <path fill="#162521" d="M8 9h2v2H8zm6 0h2v2h-2z" />
-          <path className="alpi-neutral-mouth" fill="#162521" d="M11 12h2v1h-2z" />
-          <path fill="#66d0b3" d="M6 16h3v2h6v-2h3v2h2v4H4v-4h2z" />
-          <path fill="#2e8577" d="M4 20h16v2H4zm5-2h2v1H9zm4 0h2v1h-2z" />
-          <path fill="#e3fff2" d="M10 19h1v2h-1zm3 0h1v2h-1z" />
+        <svg viewBox="0 0 30 30" shapeRendering="crispEdges" aria-hidden="true">
+          {/* Cream wool, a little mint hoodie, and a sunny flower. */}
+          <path fill="#182f3b" d="M7 1h4v5h8V1h4v2h2v7h2v2h1v8h-2v2h-2v2h2v5H4v-5h2v-2H4v-2H2v-8h1v-2h2V3h2z" />
+          <path fill="#f4d8c5" d="M7 2h3v1h1v7H6V4h1zm13 0h3v2h1v6h-5V3h1z" />
+          <path fill="#e99eac" d="M8 4h2v5H8zm12 0h2v5h-2z" />
+          <path fill="#dfbd9f" d="M7 8h5V7h7v1h4v2h3v3h1v6h-2v2h-3v2H8v-2H5v-2H3v-6h1v-3h3z" />
+          <path fill="#fff0d6" d="M8 8h4V7h7v1h3v2h3v3h1v4h-2v2h-3v2H9v-2H6v-2H4v-4h1v-3h3z" />
+          <path fill="#fff9ec" d="M7 10h3V9h4v1h2V9h4v1h3v2h-2v1h-3v-1h-3v1h-3v-1H9v1H6v-2h1z" />
+          <path fill="#352938" d="M8 13h4v1h1v3h-1v1H9v-1H8zm10 0h4v4h-1v1h-3v-1h-1v-3h1z" />
+          <path fill="#895571" d="M10 16h2v1h-2zm9 0h2v1h-2z" />
+          <path fill="#fff9ef" d="M9 14h2v2H9zm9 0h2v2h-2z" />
+          <path fill="#eea3ac" d="M6 17h3v2H6zm15 0h3v2h-3z" />
+          <path className="alpi-neutral-mouth" fill="#70464c" d="M14 17h2v1h-1v1h-1z" />
+          <path fill="#318d80" d="M9 22h12v1h3v2h1v3H5v-3h1v-2h3z" />
+          <path fill="#7de1bd" d="M9 22h3v1h6v-1h3v2h2v2h-2v1H9v-1H7v-2h2z" />
+          <path fill="#e3fff0" d="M11 24h1v3h-1zm7 0h1v3h-1z" />
+          <path fill="#49ab83" d="M22 7h4V5h3v3h-2v2h-5z" />
+          <path fill="#e88266" d="M23 4h3v1h2v3h-1v2h-4V9h-2V6h2z" />
+          <path fill="#ffad76" d="M23 5h3v2h1v1h-2v1h-2V8h-1V6h1z" />
+          <path fill="#fff19f" d="M24 6h2v2h-2z" />
           <g className="alpi-pose alpi-pose--typing">
-            <path fill="#182839" stroke="#9ed8f4" strokeWidth=".8" d="M3 17h18v1h1v5H2v-5h1z" />
-            <path fill="#dcf3ff" d="M4 19h2v1H4zm4 0h2v1H8zm4 0h2v1h-2zm4 0h2v1h-2zm3 0h1v1h-1zm-11 2h8v1H8z" />
-            <path className="alpi-typing-spark" fill="#ffe294" d="M2 13h1v2H2zm-1 1h3v1H1zm20-1h1v2h-1zm-1 1h3v1h-3z" />
-            <path className="alpi-key-paws" fill="#f6ecda" d="M6 18h3v2H6zm9 0h3v2h-3z" />
+            <path fill="#263950" stroke="#a6def5" strokeWidth=".8" d="M5 23h20v1h2v5H3v-5h2z" />
+            <path fill="#deefff" d="M5 25h2v1H5zm4 0h2v1H9zm4 0h2v1h-2zm4 0h2v1h-2zm4 0h2v1h-2zm-10 2h8v1h-8z" />
+            <path className="alpi-key-paws" fill="#fff0d6" d="M7 23h4v2H7zm12 0h4v2h-4z" />
+            <path className="alpi-typing-spark" fill="#ffe294" d="M2 20h1v3H2zm-1 1h3v1H1zm26-1h1v3h-1zm-1 1h3v1h-3z" />
           </g>
           <g className="alpi-pose alpi-pose--singing">
-            <path fill="#52332c" d="M11 11h2v1h1v2h-4v-2h1z" />
-            <path fill="#ffb39e" d="M11 13h2v1h-2z" />
-            <path className="alpi-song-note" fill="#ffe294" stroke="#183044" strokeWidth=".5" d="M21 4h5v2h-3v6h-1v1h-4v-3h3z" />
-            <path className="alpi-song-note alpi-song-note--echo" fill="#9bead7" stroke="#183044" strokeWidth=".5" d="M2 7h3v2H4v4H0v-2h2z" />
+            <path fill="#fff0d6" d="M7 12h7v6H7zm9 0h7v6h-7z" />
+            <path fill="#58353f" d="M8 15h1v-1h3v1h1v1h-2v-1h-1v1H8zm9 0h1v-1h3v1h1v1h-2v-1h-1v1h-2zM14 16h2v1h1v2h-1v1h-2v-1h-1v-2h1z" />
+            <path fill="#fa9eac" d="M14 18h2v1h-2z" />
+            <path className="alpi-song-note" fill="#ffe89a" stroke="#183044" strokeWidth=".5" d="M28 7h5v2h-3v6h-1v1h-4v-3h3z" />
+            <path className="alpi-song-note alpi-song-note--echo" fill="#9bead7" stroke="#183044" strokeWidth=".5" d="M2 5h3v2H4v4H0V9h2z" />
           </g>
           <g className="alpi-pose alpi-pose--pouting">
-            <path className="alpi-pout-cheeks" fill="#f3a2ad" d="M6 11h4v2H6zm8 0h4v2h-4z" />
-            <path fill="#58353f" d="M10 12h4v1h-1v1h-2v-1h-1zM7 8h2v1H7zm8 0h2v1h-2z" />
+            <path className="alpi-pout-cheeks" fill="#f69baf" d="M5 16h5v1h1v2h-1v1H7v-1H5zm20 0h-5v1h-1v2h1v1h3v-1h2z" />
+            <path fill="#86505b" d="M14 16h2v1h-2zm-1 1h1v1h-1zm3 0h1v1h-1zm-2 1h2v1h-2z" />
           </g>
         </svg>
       </a>
