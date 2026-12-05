@@ -61,6 +61,8 @@ Append `?jukebox=demo` to the homepage URL for a labeled sample. The widget stay
 
 Run `node --test tests/jukebox.test.js` for mocked playback and privacy checks.
 
+Jukebox can also show the laptop's work status. In the same Supabase project as the portfolio, apply the `jukebox_work_presence` migration, set a dedicated `JUKEBOX_WORK_TOKEN` secret, and deploy `jukebox-work-presence` with `--no-verify-jwt`. The function checks the dedicated token on writes and returns only a boolean to visitors. On the Linux laptop, run `node --env-file=/path/to/work-presence.env scripts/report-jukebox-work.mjs` as the logged-in user, or start the same command from a user service. The env file needs the same `JUKEBOX_WORK_TOKEN` and, for a different Supabase project, `JUKEBOX_WORK_ENDPOINT`. Ghostty, Vim, and Neovim count even in the background. The signal expires within 35 seconds of the last heartbeat if the laptop goes offline.
+
 ## Supabase setup
 
 1. Create a project (Singapore region).
