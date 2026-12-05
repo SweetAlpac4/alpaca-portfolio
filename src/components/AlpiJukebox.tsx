@@ -126,8 +126,8 @@ export function AlpiJukebox() {
 
   const track = playback?.playing ? playback : null
   const status = demo ? (id ? 'Spotify Nabil · Demo' : 'Nabil’s Spotify · Demo')
-    : working && track ? (id ? 'Dengerin sambil kerja' : 'Listening & Working')
-    : working ? (id ? 'Lagi kerja' : 'Working')
+    : working && track ? (id ? 'Nabil lagi dengerin sambil kerja' : 'Nabil is listening and working')
+    : working ? (id ? 'Nabil lagi kerja' : 'Nabil is working')
     : track ? (id ? 'Nabil lagi dengerin' : 'Nabil is listening')
     : (id ? 'Mayreel lagi tidur' : 'Mayreel is asleep')
   const playbackState = track ? 'playing' : working ? 'working' : 'sleeping'
