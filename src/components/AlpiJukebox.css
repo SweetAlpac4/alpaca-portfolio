@@ -49,7 +49,7 @@
 .alpi-jukebox__open svg { width: 22px; height: 22px; }
 .alpi-jukebox__open:hover { background: rgb(149 238 189 / 30%); }
 .alpi-jukebox__open:focus-visible { outline: 2px solid #d5ffe1; outline-offset: -3px; }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .alpi-jukebox {
     top: calc(max(10px, env(safe-area-inset-top)) + var(--world-tool-height) + 8px);
   }
