@@ -1,60 +1,58 @@
 const clean = value => typeof value === 'string' ? value.trim().slice(0, 180) : ''
+let cachedAccess
 
-function publicUrl(value, host, pathPrefix = '/') {
-  try {
-    const url = new URL(value)
-    if (url.protocol === 'https:' && url.host === host && !url.username && !url.password &&
-        url.pathname.startsWith(pathPrefix)) return url.href
-  } catch { /* missing or malformed URL */ }
-  return null
+export function normalizePlayback(playback) {
+  if (!playback?.device || playback.device.is_private_session !== false || playback.item?.type !== 'track') return null
+  const title = clean(playback.item.name)
+  const artists = Array.isArray(playback.item.artists) ? playback.item.artists : []
+  const artist = clean(artists.map(item => clean(item?.name)).filter(Boolean).join(', '))
+  const url = playback.item.external_urls?.spotify
+  if (!title || !artist || typeof url !== 'string' || !/^https:\/\/open\.spotify\.com\/track\/[a-zA-Z0-9]{22}$/.test(url)) return null
+  return { title, artist, playing: playback.is_playing === true, url }
 }
 
-export function normalizeTrack(track) {
-  const title = clean(track?.name)
-  const artist = clean(track?.artist?.['#text'])
-  if (!title || !artist) return null
-  const images = Array.isArray(track.image) ? [...track.image].reverse() : []
-  return {
-    title,
-    artist,
-    playing: track['@attr']?.nowplaying === 'true',
-    url: publicUrl(track.url, 'www.last.fm', '/music/'),
-    image: images.map(image => publicUrl(image?.['#text'], 'lastfm.freetls.fastly.net')).find(Boolean) ?? null,
+async function accessToken(clientId, refreshToken) {
+  if (cachedAccess?.expiresAt > Date.now()) return cachedAccess.token
+  const response = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'refresh_token', client_id: clientId, refresh_token: refreshToken }),
+    signal: AbortSignal.timeout(4500),
+  })
+  if (!response.ok) throw new Error('Spotify authorization unavailable')
+  const body = await response.json()
+  if (typeof body.access_token !== 'string' || !body.access_token) throw new Error('Spotify token missing')
+  cachedAccess = {
+    token: body.access_token,
+    expiresAt: Date.now() + Math.max(0, Number(body.expires_in || 0) - 60) * 1000,
   }
+  return cachedAccess.token
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET')
     return res.status(405).end()
   }
-
-  const username = process.env.LASTFM_USERNAME?.trim()
-  const apiKey = process.env.LASTFM_API_KEY?.trim()
-  if (!username || !apiKey) {
-    res.setHeader('Cache-Control', 'public, max-age=60')
-    return res.status(404).end()
-  }
-
-  const url = new URL('https://ws.audioscrobbler.com/2.0/')
-  url.search = new URLSearchParams({
-    method: 'user.getrecenttracks',
-    user: username,
-    api_key: apiKey,
-    format: 'json',
-    limit: '1',
-  }).toString()
+  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim()
+  const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN?.trim()
+  if (!clientId || !refreshToken) return res.status(404).end()
 
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(4500) })
-    if (!response.ok) throw new Error('Last.fm unavailable')
-    const payload = await response.json()
-    if (!Array.isArray(payload?.recenttracks?.track)) throw new Error('Unexpected Last.fm response')
-    const track = normalizeTrack(payload.recenttracks.track[0])
-    res.setHeader('Cache-Control', 'public, s-maxage=30')
-    return track ? res.status(200).json(track) : res.status(204).end()
+    const token = await accessToken(clientId, refreshToken)
+    const response = await fetch('https://api.spotify.com/v1/me/player', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(4500),
+    })
+    if (response.status === 204) return res.status(204).end()
+    if (response.status === 401) cachedAccess = undefined
+    if (!response.ok) throw new Error('Spotify playback unavailable')
+    const track = normalizePlayback(await response.json())
+    // Do not cache the absence of playback or a private session on the CDN.
+    if (!track) return res.status(204).end()
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=15')
+    return res.status(200).json(track)
   } catch {
-    res.setHeader('Cache-Control', 'no-store')
     return res.status(502).end()
   }
 }

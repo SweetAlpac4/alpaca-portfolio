@@ -51,10 +51,15 @@ complete. Credits displays a demo discoverer if the Hall of Discovery is empty.
 
 ### Alpi’s Jukebox (Vercel)
 
-- Append `?jukebox=demo` to the homepage URL to preview the labeled sample track.
-- For actual playback, connect Spotify from [Last.fm Applications](https://www.last.fm/settings/applications) and enable Spotify Scrobbling. Set `LASTFM_USERNAME` and `LASTFM_API_KEY` as **server-only** variables in Vercel, initially for Preview only, and redeploy the preview. Use a Last.fm API key with recent-track read access, not the shared secret. [Last.fm requires Pro for read access](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188). Do not prefix either variable with `VITE_` or commit credentials.
-- The public widget shows only the current or latest scrobble (title, artist, and available artwork). Confirm you’re comfortable sharing this before enabling it on Production. It displays metadata only and does not play audio.
-- With no Last.fm configuration the widget stays hidden outside demo mode. Run `node --test tests/jukebox.test.js` to check the server endpoint with mocked data.
+Append `?jukebox=demo` to the homepage URL for a labeled sample. The live widget sits at the top of Overworld and links to Spotify. It never plays audio or controls the owner’s Spotify account.
+
+1. Create a Web API app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) using your Spotify Premium account. Register the exact redirect URL `http://127.0.0.1:4389/callback`.
+2. On your own computer run `node scripts/connect-spotify.mjs YOUR_SPOTIFY_CLIENT_ID`. Open the printed Spotify URL and approve read-only playback access.
+3. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_REFRESH_TOKEN` as **server-only** variables in your Vercel project, initially for **Preview** only. Redeploy the branch and open it **without** `?jukebox=demo`. Never prefix the variables with `VITE_`, commit the token, or paste it into chat.
+4. Play a song on Spotify. The widget shows only its title, artist, play/pause state, and a Spotify link. It's hidden when unconfigured, idle with no track, or in a Spotify Private Session. If you later deliberately enable Production variables, site visitors will be able to see that playback information.
+5. Spotify [expires refresh tokens after six months](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration). Re-run the local authorization and update the Vercel token then. To turn the widget off, revoke app access in Spotify or remove the Vercel variables and redeploy.
+
+Run `node --test tests/jukebox.test.js` for mocked playback and privacy checks.
 
 ## Supabase setup
 

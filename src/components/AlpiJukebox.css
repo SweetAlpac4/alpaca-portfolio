@@ -1,61 +1,63 @@
 .alpi-jukebox {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  grid-template-columns: 21px minmax(0, 1fr) 13px 44px;
   align-items: center;
-  gap: 11px;
-  width: 100%;
-  max-width: 340px;
-  min-height: 64px;
-  margin-top: clamp(12px, 2.1vh, 20px);
-  padding: 9px 12px 9px 9px;
+  gap: 9px;
+  position: fixed;
+  z-index: 12;
+  top: max(13px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(234px, calc(100vw - 24px));
+  min-height: 46px;
+  padding-left: 12px;
+  border: 1px solid rgb(226 246 255 / 28%);
+  border-radius: 12px;
+  background: rgb(16 37 53 / 82%);
+  color: #f4faff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 22%), inset 0 1px rgb(255 255 255 / 10%);
   text-align: left;
-  color: #fff8e5;
-  background: #111d19;
-  border: 1px solid #456050;
-  border-radius: 7px;
-  box-shadow: inset 0 1px 0 #fff1, 0 3px 0 #08110fbf;
+  font-family: system-ui, sans-serif;
 }
-.alpi-jukebox__cover {
-  display: grid;
-  position: relative;
-  place-items: center;
-  background: #293b2e;
-  color: #101714;
-  border: 1px solid #57715d;
-  border-radius: 4px;
-  overflow: hidden;
-  aspect-ratio: 1;
+@supports (backdrop-filter: blur(1px)) {
+  .alpi-jukebox {
+    background: rgb(13 32 44 / 63%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
 }
-.alpi-jukebox__cover svg { width: 23px; height: 23px; }
-.alpi-jukebox__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.alpi-jukebox__spotify { width: 21px; height: 21px; display: block; }
 .alpi-jukebox__info { min-width: 0; }
-.alpi-jukebox__label {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 5px;
-  margin: 0 0 3px;
-  font-size: 11px;
-  line-height: 1.2;
-  color: #ffdf89;
-}
-.alpi-jukebox__label span { color: #bed5c5; }
-.alpi-jukebox__song { display: grid; margin: 0; line-height: 1.25; }
-.alpi-jukebox__song a, .alpi-jukebox__song strong, .alpi-jukebox__artist {
+.alpi-jukebox__song, .alpi-jukebox__meta {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.alpi-jukebox__song a, .alpi-jukebox__song strong { color: #fff8e5; font-size: 14px; font-weight: 700; }
-.alpi-jukebox__song a:hover { text-decoration: underline; }
-.alpi-jukebox__song a:focus-visible { outline: 2px solid #ffdf89; outline-offset: -2px; }
-.alpi-jukebox__artist { color: #bed5c5; font-size: 12px; }
-.alpi-jukebox__signal { height: 16px; display: flex; align-items: flex-end; gap: 2px; }
-.alpi-jukebox__signal i { width: 3px; height: 4px; background: #9ad9a6; }
-.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i { height: 12px; animation: alpi-jukebox-beat 1.2s infinite alternate ease-in-out; transform-origin: bottom; }
-.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(2) { height: 15px; animation-delay: -.4s; }
-.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(3) { height: 9px; animation-delay: -.8s; }
-@keyframes alpi-jukebox-beat { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+.alpi-jukebox__song { font-size: .86rem; font-weight: 600; line-height: 1.16; }
+.alpi-jukebox__meta { font-size: .69rem; line-height: 1.2; color: #e1eef6; }
+.alpi-jukebox__signal { height: 12px; display: flex; align-items: center; gap: 2px; }
+.alpi-jukebox__signal i { width: 2px; height: 3px; border-radius: 2px; background: #c9f2de; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i { height: 8px; animation: alpi-jukebox-beat 1.1s infinite alternate ease-in-out; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(2) { height: 12px; animation-delay: -.43s; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(3) { height: 6px; animation-delay: -.82s; }
+.alpi-jukebox__open {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  border-left: 1px solid rgb(226 246 255 / 16%);
+  border-radius: 0 11px 11px 0;
+}
+.alpi-jukebox__open svg { width: 15px; height: 15px; }
+.alpi-jukebox__open:hover { background: rgb(231 247 255 / 14%); }
+.alpi-jukebox__open:focus-visible { outline: 2px solid #c9f2de; outline-offset: -3px; }
+@keyframes alpi-jukebox-beat { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) {
   .alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i { animation: none; }
+}
+@media (max-width: 700px) {
+  .alpi-jukebox { top: calc(max(8px, env(safe-area-inset-top)) + 52px); }
 }
