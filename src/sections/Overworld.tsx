@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Profile } from '../data/types'
 import { DEFAULT_OVERWORLD_ROLES } from '../data/profileRoles'
 import { useLang } from '../i18n'
+import { AlpiJukebox } from '../components/AlpiJukebox'
 import { BiomeBackground } from '../components/BiomeBackground'
 import { BiomeIcon } from '../components/BiomeIcon'
 import { HiddenItem } from '../components/HiddenItem'
@@ -102,6 +103,7 @@ export function Overworld({ profile, onNavigate }: Props) {
             <h1 className="hero__name">{pick(profile.name)}</h1>
             <InteractiveRole key={JSON.stringify(roles)} roles={roles} />
             <p className="hero__tagline">{pick(profile.tagline)}</p>
+            <AlpiJukebox />
           </div>
 
           <aside className="player-card" aria-label={t('about_me')}>

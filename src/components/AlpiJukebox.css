@@ -1,0 +1,61 @@
+.alpi-jukebox {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  max-width: 340px;
+  min-height: 64px;
+  margin-top: clamp(12px, 2.1vh, 20px);
+  padding: 9px 12px 9px 9px;
+  text-align: left;
+  color: #fff8e5;
+  background: #111d19;
+  border: 1px solid #456050;
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 #fff1, 0 3px 0 #08110fbf;
+}
+.alpi-jukebox__cover {
+  display: grid;
+  position: relative;
+  place-items: center;
+  background: #293b2e;
+  color: #101714;
+  border: 1px solid #57715d;
+  border-radius: 4px;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.alpi-jukebox__cover svg { width: 23px; height: 23px; }
+.alpi-jukebox__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.alpi-jukebox__info { min-width: 0; }
+.alpi-jukebox__label {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 5px;
+  margin: 0 0 3px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #ffdf89;
+}
+.alpi-jukebox__label span { color: #bed5c5; }
+.alpi-jukebox__song { display: grid; margin: 0; line-height: 1.25; }
+.alpi-jukebox__song a, .alpi-jukebox__song strong, .alpi-jukebox__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.alpi-jukebox__song a, .alpi-jukebox__song strong { color: #fff8e5; font-size: 14px; font-weight: 700; }
+.alpi-jukebox__song a:hover { text-decoration: underline; }
+.alpi-jukebox__song a:focus-visible { outline: 2px solid #ffdf89; outline-offset: -2px; }
+.alpi-jukebox__artist { color: #bed5c5; font-size: 12px; }
+.alpi-jukebox__signal { height: 16px; display: flex; align-items: flex-end; gap: 2px; }
+.alpi-jukebox__signal i { width: 3px; height: 4px; background: #9ad9a6; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i { height: 12px; animation: alpi-jukebox-beat 1.2s infinite alternate ease-in-out; transform-origin: bottom; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(2) { height: 15px; animation-delay: -.4s; }
+.alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i:nth-child(3) { height: 9px; animation-delay: -.8s; }
+@keyframes alpi-jukebox-beat { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .alpi-jukebox[data-playing="true"] .alpi-jukebox__signal i { animation: none; }
+}
