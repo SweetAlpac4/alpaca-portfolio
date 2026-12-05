@@ -16,7 +16,7 @@
   left: 50%;
   transform: translateX(-50%);
   gap: 8px;
-  inline-size: clamp(240px, 30vw, 340px);
+  inline-size: min(260px, calc(100% - 24px));
   min-block-size: var(--world-tool-height);
   padding-inline-start: 9px;
   border-radius: 5px;
@@ -66,7 +66,6 @@
 @media (max-width: 960px) {
   .alpi-jukebox {
     top: calc(max(14px, env(safe-area-inset-top)) + var(--world-tool-height) + 8px);
-    inline-size: min(340px, calc(100% - 24px));
   }
 }
 
