@@ -51,7 +51,7 @@ complete. Credits displays a demo discoverer if the Hall of Discovery is empty.
 
 ### Alpi’s Jukebox (Vercel)
 
-Append `?jukebox=demo` to the homepage URL for a labeled sample. The live widget sits at the top of Overworld and links to Spotify. It never plays audio or controls the owner’s Spotify account.
+Append `?jukebox=demo` to the homepage URL for a labeled sample. The live widget sits at the top of Overworld and links to Spotify. It never plays audio or controls the owner’s Spotify account. The sprite is Mayreel from [Guardian Tales](https://www.guardiantales.com/), based on the owner’s reference.
 
 1. Create a Web API app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) using your Spotify Premium account. Register the exact redirect URL `http://127.0.0.1:4389/callback`.
 2. On your own computer run `node scripts/connect-spotify.mjs YOUR_SPOTIFY_CLIENT_ID`. Open the printed Spotify URL and approve read-only playback access.
