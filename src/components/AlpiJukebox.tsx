@@ -24,6 +24,29 @@ function isTrack(value: unknown): value is Track {
     (track.url === null || (typeof track.url === 'string' && track.url.startsWith('https://open.spotify.com/')))
 }
 
+// Images are linked from the official Guardian Tales Fan Kit for the demo.
+const fanKitPoses = [
+  { name: 'idle', url: 'https://lh3.googleusercontent.com/d/1nQ19xHSrCcEeyT7AszUI0keyhvWMNYSZ', flag: 1 },
+  { name: 'cheer', url: 'https://lh3.googleusercontent.com/d/1QgQicRjsbv842XNA_PDTsHxJKQarOsKP', flag: 2 },
+  { name: 'alpaca', url: 'https://lh3.googleusercontent.com/d/1pfxBVYFUKY3SW0LAalvNiDYcbWN6_fSe', flag: 4 },
+] as const
+
+function MayreelSprite({ demo }: { demo: boolean }) {
+  const [loaded, setLoaded] = useState(0)
+  return (
+    <span className="mayreel" aria-hidden="true" data-idle-ready={Boolean(loaded & 1)} data-cycle={loaded === 7}>
+      <span className="mayreel__fallback">
+        <img src="/img/mayreel-jukebox.png" alt="" draggable={false} />
+      </span>
+      {demo && fanKitPoses.map(({ name, url, flag }) => (
+        <span className={`mayreel__pose mayreel__pose--${name}`} key={name}>
+          <img src={url} alt="" draggable={false} referrerPolicy="no-referrer" onLoad={() => setLoaded(bits => bits | flag)} />
+        </span>
+      ))}
+    </span>
+  )
+}
+
 export function AlpiJukebox() {
   const { lang } = useLang()
   const id = lang === 'id'
@@ -102,38 +125,7 @@ export function AlpiJukebox() {
         </p>
       </div>
       <a className="alpi-jukebox__open" href={track.url ?? 'https://open.spotify.com/'} target="_blank" rel="noreferrer" aria-label={open} title={open}>
-        <svg viewBox="0 0 30 30" shapeRendering="crispEdges" aria-hidden="true">
-          <g className="mayreel-head">
-            <svg x="1" y="0" width="28" height="25" viewBox="4.5 0 24 16.8" overflow="hidden">
-              <image className="mayreel-sprite" href="/img/mayreel-jukebox.png" x="0" y="0" width="30" height="30" preserveAspectRatio="xMidYMin meet" />
-            </svg>
-          </g>
-          <g className="alpi-pose alpi-pose--desk">
-            <g className="mayreel-keyboard">
-              <rect x="8.5" y="24" width="13" height="5" rx="1" fill="#263950" stroke="#a6def5" strokeWidth=".8" />
-              <path fill="#deefff" d="M10 25h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-7 2h6v1h-6z" />
-            </g>
-          </g>
-          <g className="alpi-pose alpi-pose--typing">
-            <path className="alpi-key-paws" fill="#ffe3c8" d="M10 23h3v2h-3zm7 0h3v2h-3z" />
-          </g>
-          <g className="alpi-pose alpi-pose--angry">
-            <path d="M24 5l1-2m1 4 2-1m-4 2-1 2m1-3-2-1" fill="none" stroke="#ff637d" strokeWidth="1.6" strokeLinecap="square" />
-            <path d="m10 15 3.5 1.8m5-1.8-3 1.8" fill="none" stroke="#542c3b" strokeWidth="1.35" />
-            <g className="mayreel-fists" fill="#ffe3c8" stroke="#90536b" strokeWidth=".8">
-              <rect x="9" y="21" width="4" height="3.5" rx="1" />
-              <rect x="17" y="21" width="4" height="3.5" rx="1" />
-            </g>
-            <path className="mayreel-impact" fill="#ffe294" d="M6 24h2v1H6zm0 3h2v1H6zm16-3h2v1h-2zm0 3h2v1h-2z" />
-          </g>
-          <g className="alpi-pose alpi-pose--singing">
-            <path className="alpi-song-note" fill="#ffe89a" stroke="#183044" strokeWidth=".5" d="M28 7h5v2h-3v6h-1v1h-4v-3h3z" />
-            <path className="alpi-song-note alpi-song-note--echo" fill="#9bead7" stroke="#183044" strokeWidth=".5" d="M2 5h3v2H4v4H0V9h2z" />
-          </g>
-          <g className="alpi-pose alpi-pose--pouting">
-            <path className="alpi-pout-cheeks" fill="#ffabbc" stroke="#41324c" strokeWidth=".5" d="M26 15h2v1h2v2h-2v1h-2v-1h-2v-2h2zM2 15h2v1h2v2H4v1H2v-1H0v-2h2z" />
-          </g>
-        </svg>
+        <MayreelSprite demo={demo} />
       </a>
     </aside>
   )
