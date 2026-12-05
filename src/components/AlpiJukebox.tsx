@@ -129,9 +129,6 @@ export function AlpiJukebox() {
             <path fill="#58353f" d="M10 12h4v1h-1v1h-2v-1h-1zM7 8h2v1H7zm8 0h2v1h-2z" />
           </g>
         </svg>
-        <span className="alpi-motion-caption alpi-pose alpi-pose--typing" aria-hidden="true">{id ? 'Ngetik…' : 'Typing…'}</span>
-        <span className="alpi-motion-caption alpi-pose alpi-pose--singing" aria-hidden="true">{id ? 'Nyanyi ♪' : 'Singing ♪'}</span>
-        <span className="alpi-motion-caption alpi-pose alpi-pose--pouting" aria-hidden="true">{id ? 'Manyun' : 'Pouting'}</span>
       </a>
     </aside>
   )
