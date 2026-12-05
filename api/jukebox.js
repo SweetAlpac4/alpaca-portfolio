@@ -50,7 +50,7 @@ export default async function handler(req, res) {
     const track = normalizePlayback(await response.json())
     // Do not cache the absence of playback or a private session on the CDN.
     if (!track) return res.status(204).end()
-    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=15')
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=3')
     return res.status(200).json(track)
   } catch {
     return res.status(502).end()

@@ -51,6 +51,8 @@ test('refreshes only server credentials, sends a minimal payload, and returns 20
   await handler({ method: 'GET', query: { user: 'ignored' } }, live)
   assert.equal(live.code, 200)
   assert.deepEqual(live.data, normalizePlayback(sample))
+  assert.equal(live.headers['Cache-Control'], 'no-store')
+  assert.equal(live.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=3')
   privateSession = true
   const hidden = response()
   await handler({ method: 'GET' }, hidden)

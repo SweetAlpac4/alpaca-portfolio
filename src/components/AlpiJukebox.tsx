@@ -9,6 +9,9 @@ type Track = {
   playing: boolean
 }
 
+const refreshInterval = 5_000
+const retryInterval = 30_000
+
 const demoTrack: Track = {
   title: 'Usseewa',
   artist: 'Ado',
@@ -57,19 +60,18 @@ export function AlpiJukebox() {
     if (demo) return
     let request: AbortController | null = null
     let timer: number | undefined
-    let stopped = false
 
     async function refresh() {
       window.clearTimeout(timer)
-      if (stopped || document.hidden) return
+      if (document.hidden) return
       request?.abort()
       const controller = new AbortController()
       request = controller
+      let delay = refreshInterval
       try {
         const res = await fetch('/api/jukebox', { signal: controller.signal })
-        if (res.status === 404 || res.status === 204) {
+        if (res.status === 204) {
           if (!controller.signal.aborted) setTrack(null)
-          stopped = res.status === 404
           return
         }
         if (!res.ok) throw new Error('Jukebox unavailable')
@@ -78,8 +80,9 @@ export function AlpiJukebox() {
       } catch {
         // Avoid displaying stale playback, including after a private session starts.
         if (!controller.signal.aborted) setTrack(null)
+        delay = retryInterval
       } finally {
-        if (!stopped && !controller.signal.aborted) timer = window.setTimeout(refresh, 30_000)
+        if (!controller.signal.aborted) timer = window.setTimeout(refresh, delay)
       }
     }
 
@@ -94,7 +97,6 @@ export function AlpiJukebox() {
     void refresh()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      stopped = true
       request?.abort()
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibility)
