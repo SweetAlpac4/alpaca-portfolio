@@ -48,6 +48,7 @@
 .alpi-jukebox__open:focus-visible { outline: 2px solid #d5ffe1; outline-offset: -3px; }
 @media (min-width: 621px) {
   .alpi-jukebox + .world-tools__book { inline-size: 184px; justify-content: center; }
+  .alpi-jukebox + .world-tools__book .world-tools__book-label { white-space: nowrap; }
 }
 @media (max-width: 620px) {
   .alpi-jukebox { inline-size: 153px; }
