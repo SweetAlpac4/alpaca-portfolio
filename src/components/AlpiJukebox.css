@@ -46,7 +46,7 @@
   border-radius: 0 5px 5px 0;
   box-shadow: inset 1px 0 rgb(226 246 255 / 12%);
 }
-.alpi-jukebox__open svg { width: 30px; height: 30px; overflow: visible; }
+.alpi-jukebox__open > svg { width: 30px; height: 30px; overflow: visible; }
 .alpi-jukebox__open:hover { background: rgb(231 247 255 / 12%); }
 .alpi-jukebox__open:focus-visible { outline: 2px solid #e1f3ff; outline-offset: -3px; }
 @media (max-width: 760px) {
@@ -55,44 +55,69 @@
   }
 }
 
-/* The three poses animate independently; the Spotify link never moves. */
+/* Typing leads straight into the keyboard tantrum. The link stays still. */
 .alpi-pose { opacity: 0; }
-.mayreel-sprite { image-rendering: pixelated; transform-origin: center; transform-box: fill-box; }
+.mayreel-sprite { image-rendering: pixelated; }
+.mayreel-head, .mayreel-keyboard { transform-origin: center; transform-box: fill-box; }
 @media (prefers-reduced-motion: no-preference) {
+  .alpi-pose--desk { animation: mayreel-desk 12s step-end infinite; }
   .alpi-pose--typing { animation: alpi-typing-pose 12s step-end infinite; }
+  .alpi-pose--angry { animation: mayreel-angry 12s step-end infinite; }
   .alpi-pose--singing { animation: alpi-singing-pose 12s step-end infinite; }
   .alpi-pose--pouting { animation: alpi-pouting-pose 12s step-end infinite; }
-  .mayreel-sprite { animation: mayreel-expressions 12s ease-in-out infinite; }
+  .mayreel-head { animation: mayreel-expressions 12s ease-in-out infinite; }
+  .mayreel-keyboard { animation: mayreel-rattle 12s step-end infinite; }
+  .mayreel-fists { animation: mayreel-slam 12s step-end infinite; }
+  .mayreel-impact { animation: mayreel-impact 12s step-end infinite; }
   .alpi-key-paws { animation: alpi-type-taps .36s step-end infinite; }
   .alpi-song-note { animation: alpi-note-up .9s ease-out infinite; }
   .alpi-song-note--echo { animation-delay: -.45s; }
-  .alpi-typing-spark { animation: alpi-spark .48s step-end infinite; }
   .alpi-pout-cheeks { animation: alpi-cheeks .8s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
 }
-@keyframes alpi-typing-pose {
-  0%, 28%, 100% { opacity: 0; }
+@keyframes mayreel-desk {
+  0%, 42%, 100% { opacity: 0; }
   5% { opacity: 1; }
 }
+@keyframes alpi-typing-pose {
+  0%, 27%, 100% { opacity: 0; }
+  5% { opacity: 1; }
+}
+@keyframes mayreel-angry {
+  0%, 42%, 100% { opacity: 0; }
+  27% { opacity: 1; }
+}
 @keyframes alpi-singing-pose {
-  0%, 58%, 100% { opacity: 0; }
-  35% { opacity: 1; }
+  0%, 65%, 100% { opacity: 0; }
+  46% { opacity: 1; }
 }
 @keyframes alpi-pouting-pose {
-  0%, 88%, 100% { opacity: 0; }
-  68% { opacity: 1; }
+  0%, 91%, 100% { opacity: 0; }
+  74% { opacity: 1; }
 }
 @keyframes mayreel-expressions {
-  0%, 5%, 28%, 35%, 58%, 68%, 88%, 100% { transform: none; }
+  0%, 5%, 27%, 42%, 46%, 65%, 74%, 91%, 100% { transform: none; }
   10%, 19%, 24% { transform: translateY(1px) scaleY(.96); }
-  42%, 51% { transform: translateY(-1px) rotate(-5deg); }
-  76%, 83% { transform: rotate(5deg) scaleX(1.04); }
+  30%, 34%, 38% { transform: translateY(1px) scaleY(.93); }
+  32%, 36%, 40% { transform: translateY(-1px) rotate(3deg); }
+  51%, 59% { transform: translateY(-1px) rotate(-5deg); }
+  79%, 87% { transform: rotate(5deg) scaleX(1.04); }
 }
-@keyframes alpi-type-taps {
-  50% { transform: translateY(1px); }
+@keyframes mayreel-slam {
+  0%, 28%, 32%, 36%, 40%, 100% { transform: translateY(-2px); }
+  30%, 34%, 38% { transform: translateY(3px); }
 }
+@keyframes mayreel-rattle {
+  0%, 31%, 35%, 39%, 100% { transform: none; }
+  30%, 38% { transform: translateY(1px) rotate(-6deg); }
+  34% { transform: translateY(1px) rotate(6deg); }
+}
+@keyframes mayreel-impact {
+  0%, 31%, 35%, 39%, 100% { opacity: 0; }
+  30%, 34%, 38% { opacity: 1; }
+}
+@keyframes alpi-type-taps { 50% { transform: translateY(1px); } }
 @keyframes alpi-note-up {
   from { transform: translateY(1px); opacity: 1; }
   to { transform: translateY(-4px); opacity: .5; }
 }
-@keyframes alpi-spark { 50% { opacity: .25; } }
 @keyframes alpi-cheeks { from { transform: scaleX(.9); } to { transform: scaleX(1.16); } }
