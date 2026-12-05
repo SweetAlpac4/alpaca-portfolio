@@ -80,24 +80,37 @@ export function AlpiJukebox() {
 
   if (!track) return null
 
-  const status = demo ? (id ? 'Contoh' : 'Demo')
-    : track.playing ? (id ? 'Sedang diputar' : 'Now playing')
-      : (id ? 'Dijeda' : 'Paused')
-  const open = id ? 'Buka di Spotify' : 'Open in Spotify'
+  const status = demo ? (id ? 'Spotify Nabil · Demo' : 'Nabil’s Spotify · Demo')
+    : track.playing ? (id ? 'Nabil lagi dengerin' : 'Nabil is listening')
+      : (id ? 'Spotify Nabil · Dijeda' : 'Nabil’s Spotify · Paused')
+  const shortStatus = demo ? 'Nabil · Demo' : track.playing ? (id ? 'Nabil dengerin' : 'Nabil listening')
+    : (id ? 'Nabil · Dijeda' : 'Nabil · Paused')
+  const open = id ? 'Alpi: buka di Spotify (tab baru)' : 'Alpi: open in Spotify (new tab)'
 
   return (
-    <aside className="alpi-jukebox" aria-label="Alpi’s Jukebox" data-playing={track.playing}>
+    <aside className="alpi-jukebox" aria-label={status}>
       <svg className="alpi-jukebox__spotify" viewBox="0 0 24 24" role="img" aria-label="Spotify">
         <path fill="currentColor" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24Zm5.5 17.3a.75.75 0 0 1-1.03.25c-2.82-1.72-6.37-2.1-10.56-1.15a.75.75 0 1 1-.33-1.46c4.58-1.04 8.5-.6 11.67 1.33.35.22.46.67.25 1.03Zm1.47-3.27a.93.93 0 0 1-1.28.3c-3.22-1.98-8.13-2.55-11.94-1.4a.93.93 0 1 1-.54-1.78c4.35-1.32 9.76-.68 13.45 1.59.44.27.58.84.31 1.29Zm.13-3.4C15.23 8.33 8.84 8.11 5.14 9.23a1.12 1.12 0 0 1-.65-2.15c4.24-1.29 11.3-1.04 15.75 1.6a1.12 1.12 0 1 1-1.14 1.95Z" />
       </svg>
       <div className="alpi-jukebox__info">
-        <p className="alpi-jukebox__song" title={track.title}>{track.title}</p>
-        <p className="alpi-jukebox__meta" title={track.artist}>{track.artist} · {status}</p>
+        <p className="alpi-jukebox__meta" aria-hidden="true">
+          <span className="alpi-jukebox__status">{status}</span>
+          <span className="alpi-jukebox__status-compact">{shortStatus}</span>
+        </p>
+        <p className="alpi-jukebox__song" title={`${track.title} · ${track.artist}`}>
+          {track.title}<span className="alpi-jukebox__artist"> · {track.artist}</span>
+        </p>
       </div>
-      <span className="alpi-jukebox__signal" aria-hidden="true"><i /><i /><i /></span>
       <a className="alpi-jukebox__open" href={track.url ?? 'https://open.spotify.com/'} target="_blank" rel="noreferrer" aria-label={open} title={open}>
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M15 4h5v5m0-5-8 8m6 0v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <svg viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true">
+          <path fill="#132825" d="M4 2h5v3h6V2h5v11h-2v2h2v2h2v6H2v-6h2v-2h2v-2H4z" />
+          <path fill="#9b8068" d="M5 3h3v5H5zm11 0h3v5h-3z" />
+          <path fill="#f6ecda" d="M6 4h2v3h8V4h2v9h-2v3H8v-3H6z" />
+          <path fill="#dac6a7" d="M8 11h8v4H8zm-2-7h1v2H6zm11 0h1v2h-1z" />
+          <path fill="#162521" d="M8 9h2v2H8zm6 0h2v2h-2zm-3 3h2v1h-2z" />
+          <path fill="#66d0b3" d="M6 16h3v2h6v-2h3v2h2v4H4v-4h2z" />
+          <path fill="#2e8577" d="M4 20h16v2H4zm5-2h2v1H9zm4 0h2v1h-2z" />
+          <path fill="#e3fff2" d="M10 19h1v2h-1zm3 0h1v2h-1z" />
         </svg>
       </a>
     </aside>

@@ -5,7 +5,6 @@ import { SECTIONS } from './data/sections'
 import { useLang } from './i18n'
 import { useMusic, MusicControls } from './components/MusicPlayer'
 import { LoadingScreen } from './components/LoadingScreen'
-import { AlpiJukebox } from './components/AlpiJukebox'
 import { LanguageToggle } from './components/LanguageToggle'
 import { Hotbar } from './components/Hotbar'
 import { AdvancementToast } from './components/AdvancementToast'
@@ -305,8 +304,12 @@ export function Portfolio() {
           />
         </div>
 
-        {entered && active === 0 && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen && <AlpiJukebox />}
-        <LanguageToggle onOpenBook={openBook} found={unlocked.size} total={ACHIEVEMENTS.length} />
+        <LanguageToggle
+          onOpenBook={openBook}
+          found={unlocked.size}
+          total={ACHIEVEMENTS.length}
+          showJukebox={entered && active === 0 && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
+        />
         <MusicControls />
         <Hotbar active={active} progress={progress} onSelect={goTo} onDiscovery={launchDiscovery} />
         {entered && <MapButton buttonRef={mapButton} onClick={openMap} />}

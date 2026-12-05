@@ -1,17 +1,20 @@
 import { useLang } from '../i18n'
+import { AlpiJukebox } from './AlpiJukebox'
 import { PixelIcon } from './PixelIcon'
 
 type Props = {
   onOpenBook: () => void
   found: number
   total: number
+  showJukebox: boolean
 }
 
-export function LanguageToggle({ onOpenBook, found, total }: Props) {
+export function LanguageToggle({ onOpenBook, found, total, showJukebox }: Props) {
   const { lang, setLang, t } = useLang()
 
   return (
     <div className="world-tools">
+      {showJukebox && <AlpiJukebox />}
       <button
         type="button"
         className="world-tools__book"
