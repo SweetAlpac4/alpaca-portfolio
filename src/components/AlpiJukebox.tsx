@@ -113,20 +113,25 @@ export function AlpiJukebox() {
           <path fill="#2e8577" d="M4 20h16v2H4zm5-2h2v1H9zm4 0h2v1h-2z" />
           <path fill="#e3fff2" d="M10 19h1v2h-1zm3 0h1v2h-1z" />
           <g className="alpi-pose alpi-pose--typing">
-            <path fill="#253943" d="M4 18h16v1h1v3h-1v1H4v-1H3v-3h1z" />
-            <path fill="#b5d7ec" d="M6 20h2v1H6zm3 0h2v1H9zm4 0h2v1h-2zm3 0h2v1h-2zm-7 2h6v1H9z" />
+            <path fill="#182839" stroke="#9ed8f4" strokeWidth=".8" d="M3 17h18v1h1v5H2v-5h1z" />
+            <path fill="#dcf3ff" d="M4 19h2v1H4zm4 0h2v1H8zm4 0h2v1h-2zm4 0h2v1h-2zm3 0h1v1h-1zm-11 2h8v1H8z" />
+            <path className="alpi-typing-spark" fill="#ffe294" d="M2 13h1v2H2zm-1 1h3v1H1zm20-1h1v2h-1zm-1 1h3v1h-3z" />
             <path className="alpi-key-paws" fill="#f6ecda" d="M6 18h3v2H6zm9 0h3v2h-3z" />
           </g>
           <g className="alpi-pose alpi-pose--singing">
             <path fill="#52332c" d="M11 11h2v1h1v2h-4v-2h1z" />
             <path fill="#ffb39e" d="M11 13h2v1h-2z" />
-            <path className="alpi-song-note" fill="#bdeaff" d="M20 6h4v2h-2v4h-1v1h-3v-2h2z" />
+            <path className="alpi-song-note" fill="#ffe294" stroke="#183044" strokeWidth=".5" d="M21 4h5v2h-3v6h-1v1h-4v-3h3z" />
+            <path className="alpi-song-note alpi-song-note--echo" fill="#9bead7" stroke="#183044" strokeWidth=".5" d="M2 7h3v2H4v4H0v-2h2z" />
           </g>
           <g className="alpi-pose alpi-pose--pouting">
-            <path fill="#ee9ca2" d="M7 11h2v1H7zm8 0h2v1h-2z" />
-            <path fill="#8e525c" d="M11 11h2v1h-2zm-1 1h1v1h-1zm3 0h1v1h-1zm-2 1h2v1h-2z" />
+            <path className="alpi-pout-cheeks" fill="#f3a2ad" d="M6 11h4v2H6zm8 0h4v2h-4z" />
+            <path fill="#58353f" d="M10 12h4v1h-1v1h-2v-1h-1zM7 8h2v1H7zm8 0h2v1h-2z" />
           </g>
         </svg>
+        <span className="alpi-motion-caption alpi-pose alpi-pose--typing" aria-hidden="true">{id ? 'Ngetik…' : 'Typing…'}</span>
+        <span className="alpi-motion-caption alpi-pose alpi-pose--singing" aria-hidden="true">{id ? 'Nyanyi ♪' : 'Singing ♪'}</span>
+        <span className="alpi-motion-caption alpi-pose alpi-pose--pouting" aria-hidden="true">{id ? 'Manyun' : 'Pouting'}</span>
       </a>
     </aside>
   )
