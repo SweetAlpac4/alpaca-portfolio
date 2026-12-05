@@ -44,7 +44,7 @@
 .alpi-jukebox__artist { font-weight: 450; color: #e1eef6; }
 .alpi-jukebox__meta { font-size: .63rem; line-height: 1.16; color: #cbe3f2; }
 .alpi-jukebox__status-compact { display: none; }
-.alpi-jukebox__open {
+.alpi-jukebox__portrait {
   box-sizing: border-box;
   display: grid;
   place-items: center;
@@ -62,7 +62,6 @@
   }
 }
 
-/* The button keeps the same footprint; only the sprite layers swap. */
 .mayreel {
   position: relative;
   display: block;
@@ -81,6 +80,10 @@
   image-rendering: pixelated;
 }
 .mayreel__fallback img { width: 35px; height: auto; left: -4px; top: 0; }
+.mayreel[data-sleeping="true"] .mayreel__fallback img {
+  transform-origin: 50% 60%;
+  transform: translate(-1px, 5px) rotate(-28deg) scale(.82, .73);
+}
 .mayreel[data-idle-ready="true"] .mayreel__fallback { opacity: 0; }
 .mayreel__pose { opacity: 0; }
 .mayreel[data-idle-ready="true"] .mayreel__pose--idle { opacity: 1; }
@@ -91,7 +94,30 @@
   border-radius: 50%;
 }
 .mayreel__pose--alpaca img { width: 100%; height: 100%; inset: 0; }
+
+.mayreel__expression { position: absolute; inset: 0; z-index: 1; }
+.mayreel__expression::before, .mayreel__expression::after {
+  position: absolute;
+  display: block;
+  font: 800 11px/1 system-ui, sans-serif;
+}
+.mayreel[data-playing="true"] .mayreel__expression {
+  color: #101015;
+  text-shadow: -1px 0 #f4faff, 1px 0 #f4faff, 0 -1px #f4faff, 0 1px #f4faff;
+}
+.mayreel[data-playing="true"] .mayreel__expression::before { content: '♪'; top: 7px; left: -3px; }
+.mayreel[data-playing="true"] .mayreel__expression::after { content: '♫'; top: 1px; right: -3px; }
+.mayreel[data-sleeping="true"] .mayreel__expression {
+  color: #d4ebff;
+  text-shadow: 0 1px 2px #08141f;
+}
+.mayreel[data-sleeping="true"] .mayreel__expression::before { content: 'z'; top: 8px; right: 6px; font-size: 8px; }
+.mayreel[data-sleeping="true"] .mayreel__expression::after { content: 'Z'; top: 1px; right: 0; }
 @media (prefers-reduced-motion: no-preference) {
+  .mayreel__expression::before, .mayreel__expression::after {
+    animation: mayreel-float 1.7s steps(6, end) infinite;
+  }
+  .mayreel__expression::after { animation-delay: -.85s; }
   .mayreel[data-playing="true"][data-idle-ready="false"] .mayreel__fallback img {
     transform-origin: 50% 65%;
     animation: mayreel-bounce 1.2s step-end infinite;
@@ -99,6 +125,12 @@
   .mayreel[data-cycle="true"] .mayreel__pose--idle { animation: mayreel-idle 9s step-end infinite; }
   .mayreel[data-cycle="true"] .mayreel__pose--cheer { animation: mayreel-cheer 9s step-end infinite; }
   .mayreel[data-cycle="true"] .mayreel__pose--alpaca { animation: mayreel-alpaca 9s step-end infinite; }
+}
+@keyframes mayreel-float {
+  0% { opacity: 0; transform: translateY(2px); }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-6px); }
 }
 @keyframes mayreel-bounce {
   0%, 50%, 100% { transform: none; }
