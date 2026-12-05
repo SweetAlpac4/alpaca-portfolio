@@ -103,11 +103,28 @@ export function AlpiJukebox() {
       </div>
       <a className="alpi-jukebox__open" href={track.url ?? 'https://open.spotify.com/'} target="_blank" rel="noreferrer" aria-label={open} title={open}>
         <svg viewBox="0 0 30 30" shapeRendering="crispEdges" aria-hidden="true">
-          <image className="mayreel-sprite" href="/img/mayreel-jukebox.png" x="0" y="0" width="30" height="30" />
+          <g className="mayreel-head">
+            <svg x="1" y="0" width="28" height="25" viewBox="4.5 0 24 16.8" overflow="hidden">
+              <image className="mayreel-sprite" href="/img/mayreel-jukebox.png" x="0" y="0" width="30" height="30" preserveAspectRatio="xMidYMin meet" />
+            </svg>
+          </g>
+          <g className="alpi-pose alpi-pose--desk">
+            <g className="mayreel-keyboard">
+              <rect x="8.5" y="24" width="13" height="5" rx="1" fill="#263950" stroke="#a6def5" strokeWidth=".8" />
+              <path fill="#deefff" d="M10 25h2v1h-2zm3 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-7 2h6v1h-6z" />
+            </g>
+          </g>
           <g className="alpi-pose alpi-pose--typing">
-            <path fill="#263950" stroke="#a6def5" strokeWidth=".8" d="M5 24h20v1h2v4H3v-4h2z" />
-            <path fill="#deefff" d="M5 26h2v1H5zm4 0h2v1H9zm4 0h2v1h-2zm4 0h2v1h-2zm4 0h2v1h-2zm-10 2h8v1h-8z" />
-            <path className="alpi-key-paws" fill="#ffe3c8" d="M7 23h4v2H7zm12 0h4v2h-4z" />
+            <path className="alpi-key-paws" fill="#ffe3c8" d="M10 23h3v2h-3zm7 0h3v2h-3z" />
+          </g>
+          <g className="alpi-pose alpi-pose--angry">
+            <path d="M24 5l1-2m1 4 2-1m-4 2-1 2m1-3-2-1" fill="none" stroke="#ff637d" strokeWidth="1.6" strokeLinecap="square" />
+            <path d="m10 15 3.5 1.8m5-1.8-3 1.8" fill="none" stroke="#542c3b" strokeWidth="1.35" />
+            <g className="mayreel-fists" fill="#ffe3c8" stroke="#90536b" strokeWidth=".8">
+              <rect x="9" y="21" width="4" height="3.5" rx="1" />
+              <rect x="17" y="21" width="4" height="3.5" rx="1" />
+            </g>
+            <path className="mayreel-impact" fill="#ffe294" d="M6 24h2v1H6zm0 3h2v1H6zm16-3h2v1h-2zm0 3h2v1h-2z" />
           </g>
           <g className="alpi-pose alpi-pose--singing">
             <path className="alpi-song-note" fill="#ffe89a" stroke="#183044" strokeWidth=".5" d="M28 7h5v2h-3v6h-1v1h-4v-3h3z" />
