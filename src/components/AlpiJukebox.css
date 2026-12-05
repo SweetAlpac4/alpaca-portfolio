@@ -3,15 +3,18 @@
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) var(--world-tool-height);
   align-items: center;
-  align-self: stretch;
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
   gap: 6px;
   inline-size: 184px;
   min-block-size: var(--world-tool-height);
-  padding-inline-start: 10px;
-  border-radius: 999px;
+  padding-inline-start: 7px;
+  border-radius: 5px;
   background: rgb(16 35 29 / 87%);
   color: #e9f6eb;
-  box-shadow: inset 0 0 0 1px rgb(181 226 199 / 41%), 0 2px 8px rgb(0 0 0 / 22%);
+  box-shadow: inset 0 0 0 1px rgb(181 226 199 / 48%), inset 0 -2px rgb(0 0 0 / 24%);
   text-align: left;
   font-family: system-ui, sans-serif;
 }
@@ -39,45 +42,15 @@
   place-items: center;
   align-self: stretch;
   min-block-size: var(--world-tool-height);
-  position: relative;
-  isolation: isolate;
-  border-radius: 50%;
-}
-.alpi-jukebox__open::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 4px;
-  border-radius: 50%;
-  background: rgb(139 216 175 / 17%);
-  box-shadow: inset 0 0 0 1px rgb(181 226 199 / 21%);
+  border-radius: 0 5px 5px 0;
+  background: rgb(139 216 175 / 12%);
+  box-shadow: inset 1px 0 rgb(181 226 199 / 30%), inset -1px 1px rgb(181 226 199 / 18%);
 }
 .alpi-jukebox__open svg { width: 22px; height: 22px; }
-.alpi-jukebox__open:hover::before { background: rgb(149 238 189 / 30%); }
+.alpi-jukebox__open:hover { background: rgb(149 238 189 / 30%); }
 .alpi-jukebox__open:focus-visible { outline: 2px solid #d5ffe1; outline-offset: -3px; }
-@media (min-width: 621px) {
-  .alpi-jukebox + .world-tools__book { inline-size: 184px; justify-content: center; }
-  .alpi-jukebox + .world-tools__book .world-tools__book-label { white-space: nowrap; }
-}
-@media (max-width: 620px) {
-  .alpi-jukebox { inline-size: 153px; }
-  .alpi-jukebox__status { display: none; }
-  .alpi-jukebox__status-compact { display: inline; }
-}
-@media (max-width: 380px) {
+@media (max-width: 700px) {
   .alpi-jukebox {
-    inline-size: 135px;
-    padding-inline-start: 8px;
-    grid-template-columns: 11px minmax(0, 1fr) var(--world-tool-height);
-    gap: 4px;
-  }
-  .alpi-jukebox__artist { display: none; }
-}
-@media (max-width: 520px) {
-  .alpi-jukebox + .world-tools__book .world-tools__book-label { display: none; }
-}
-@media (max-width: 450px) {
-  .world-tools:has(.alpi-jukebox) ~ .game-map-toggle {
-    top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+    top: calc(max(10px, env(safe-area-inset-top)) + var(--world-tool-height) + 8px);
   }
 }
