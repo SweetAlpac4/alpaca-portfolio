@@ -12,16 +12,22 @@
   min-block-size: var(--world-tool-height);
   padding-inline-start: 7px;
   border-radius: 5px;
-  background: rgb(16 37 53 / 82%);
+  background: linear-gradient(148deg, rgb(198 234 255 / 28%), transparent 58%), rgb(10 32 49 / 89%);
   color: #f4faff;
-  box-shadow: inset 0 0 0 1px rgb(226 246 255 / 28%), inset 0 -2px rgb(0 0 0 / 24%);
+  box-shadow:
+    inset 0 0 0 1px rgb(220 242 255 / 48%),
+    inset 0 2px rgb(255 255 255 / 24%),
+    inset 0 -1px rgb(126 183 223 / 37%),
+    0 4px 12px rgb(5 20 34 / 30%);
   text-align: left;
   font-family: system-ui, sans-serif;
 }
 @supports (backdrop-filter: blur(1px)) {
   .alpi-jukebox {
-    background: rgb(13 32 44 / 63%);
-    backdrop-filter: blur(14px) saturate(140%);
+    background:
+      linear-gradient(150deg, rgb(202 235 255 / 33%) 0%, rgb(108 168 207 / 12%) 38%, transparent 62%),
+      linear-gradient(180deg, rgb(14 44 68 / 39%), rgb(6 21 34 / 76%));
+    backdrop-filter: blur(16px) saturate(150%);
   }
 }
 .alpi-jukebox__spotify { width: 12px; height: 12px; color: #f4faff; }
@@ -41,12 +47,27 @@
   display: grid;
   place-items: center;
   align-self: stretch;
+  position: relative;
   min-block-size: var(--world-tool-height);
   border-radius: 0 5px 5px 0;
   background: rgb(222 241 255 / 9%);
   box-shadow: inset 1px 0 rgb(226 246 255 / 16%), inset -1px 1px rgb(226 246 255 / 10%);
 }
-.alpi-jukebox__open svg { width: 22px; height: 22px; }
+.alpi-jukebox__open svg { width: 30px; height: 30px; overflow: visible; }
+.alpi-motion-caption {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: -1px;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border: 1px solid rgb(193 230 251 / 40%);
+  border-radius: 7px;
+  background: #142b3a;
+  color: #f4faff;
+  font-size: .62rem;
+  line-height: 1.1;
+  pointer-events: none;
+}
 .alpi-jukebox__open:hover { background: rgb(231 247 255 / 18%); }
 .alpi-jukebox__open:focus-visible { outline: 2px solid #e1f3ff; outline-offset: -3px; }
 @media (max-width: 760px) {
@@ -63,7 +84,10 @@
   .alpi-pose--pouting { animation: alpi-pouting-pose 12s step-end infinite; }
   .alpi-neutral-mouth { animation: alpi-neutral-face 12s step-end infinite; }
   .alpi-key-paws { animation: alpi-type-taps .36s step-end infinite; }
-  .alpi-song-note { animation: alpi-note-up 1s ease-out infinite; }
+  .alpi-song-note { animation: alpi-note-up .9s ease-out infinite; }
+  .alpi-song-note--echo { animation-delay: -.45s; }
+  .alpi-typing-spark { animation: alpi-spark .48s step-end infinite; }
+  .alpi-pout-cheeks { animation: alpi-cheeks .8s ease-in-out infinite alternate; transform-origin: center; transform-box: fill-box; }
 }
 @keyframes alpi-typing-pose {
   0%, 28%, 100% { opacity: 0; }
@@ -86,5 +110,7 @@
 }
 @keyframes alpi-note-up {
   from { transform: translateY(1px); opacity: 1; }
-  to { transform: translateY(-2px); opacity: .45; }
+  to { transform: translateY(-4px); opacity: .5; }
 }
+@keyframes alpi-spark { 50% { opacity: .25; } }
+@keyframes alpi-cheeks { from { transform: scaleX(.9); } to { transform: scaleX(1.16); } }
