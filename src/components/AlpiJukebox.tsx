@@ -31,10 +31,10 @@ const fanKitPoses = [
   { name: 'alpaca', url: 'https://lh3.googleusercontent.com/d/1pfxBVYFUKY3SW0LAalvNiDYcbWN6_fSe', flag: 4 },
 ] as const
 
-function MayreelSprite({ demo }: { demo: boolean }) {
+function MayreelSprite({ demo, playing }: { demo: boolean; playing: boolean }) {
   const [loaded, setLoaded] = useState(0)
   return (
-    <span className="mayreel" aria-hidden="true" data-idle-ready={Boolean(loaded & 1)} data-cycle={loaded === 7}>
+    <span className="mayreel" aria-hidden="true" data-playing={playing} data-idle-ready={Boolean(loaded & 1)} data-cycle={loaded === 7}>
       <span className="mayreel__fallback">
         <img src="/img/mayreel-jukebox.png" alt="" draggable={false} />
       </span>
@@ -125,7 +125,7 @@ export function AlpiJukebox() {
         </p>
       </div>
       <a className="alpi-jukebox__open" href={track.url ?? 'https://open.spotify.com/'} target="_blank" rel="noreferrer" aria-label={open} title={open}>
-        <MayreelSprite demo={demo} />
+        <MayreelSprite demo={demo} playing={track.playing} />
       </a>
     </aside>
   )
