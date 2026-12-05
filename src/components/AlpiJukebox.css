@@ -100,3 +100,54 @@
   0%, 90%, 100% { opacity: 0; }
   66% { opacity: 1; }
 }
+
+/* Small, synchronized motions layered over the original pixel artwork. */
+@media (prefers-reduced-motion: no-preference) {
+  .mayreel[data-cycle="true"] .mayreel__pose--idle img {
+    transform-origin: 58% 68%;
+    animation: mayreel-idle-motion 1.36s steps(1, end) infinite;
+  }
+  .mayreel[data-cycle="true"] .mayreel__pose--cheer img {
+    transform-origin: 55% 67%;
+    animation: mayreel-cheer-motion 9s steps(1, end) infinite;
+  }
+  .mayreel[data-cycle="true"] .mayreel__pose--alpaca img {
+    transform-origin: 50% 66%;
+    animation: mayreel-alpaca-motion 9s steps(1, end) infinite;
+  }
+  .mayreel[data-cycle="true"]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #ffea98;
+    clip-path: polygon(81% 3%, 85% 3%, 85% 9%, 91% 9%, 91% 13%, 85% 13%, 85% 19%, 81% 19%, 81% 13%, 75% 13%, 75% 9%, 81% 9%, 81% 3%, 15% 69%, 21% 69%, 21% 75%, 27% 75%, 27% 79%, 21% 79%, 21% 85%, 15% 85%, 15% 79%, 9% 79%, 9% 75%, 15% 75%, 15% 69%);
+    transform-origin: 50% 50%;
+    animation: mayreel-confetti 9s steps(1, end) infinite;
+  }
+}
+@keyframes mayreel-idle-motion {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(1px) scale(1.02, .96); }
+  50% { transform: translateY(-1px) rotate(-4deg); }
+  75% { transform: rotate(3deg); }
+}
+@keyframes mayreel-cheer-motion {
+  0%, 34%, 48%, 66%, 100% { transform: none; }
+  36%, 50% { transform: translateY(1px) scale(1.08, .92); }
+  39%, 54% { transform: translateY(-3px) rotate(-8deg) scale(1, 1.04); }
+  43%, 58% { transform: translateY(-2px) rotate(6deg); }
+  46%, 62% { transform: translateY(1px) scale(1.05, .92); }
+}
+@keyframes mayreel-alpaca-motion {
+  0%, 70%, 83%, 90%, 100% { transform: none; }
+  66% { transform: translateY(2px) scale(.73, .66); }
+  68% { transform: translateY(-2px) scale(1.07, 1.13); }
+  74% { transform: translateX(-2px) rotate(-7deg); }
+  78% { transform: translateX(2px) rotate(7deg); }
+  86% { transform: translateY(1px) scale(1.05, .92); }
+}
+@keyframes mayreel-confetti {
+  0%, 42%, 57%, 73%, 100% { opacity: 0; transform: none; }
+  39%, 54%, 66% { opacity: 1; transform: scale(.87); }
+  41%, 56%, 69% { opacity: .8; transform: scale(1.13); }
+}
