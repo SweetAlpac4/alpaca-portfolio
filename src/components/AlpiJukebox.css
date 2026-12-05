@@ -1,3 +1,11 @@
+/* The tint follows the current biome; the blur samples the page behind the HUD. */
+.world-tools[data-jukebox-biome="overworld"] { --jukebox-glass-rgb: 9 30 49; }
+.world-tools[data-jukebox-biome="cave"] { --jukebox-glass-rgb: 34 42 56; }
+.world-tools[data-jukebox-biome="deep-dark"] { --jukebox-glass-rgb: 3 40 42; }
+.world-tools[data-jukebox-biome="nether"] { --jukebox-glass-rgb: 57 19 27; }
+.world-tools[data-jukebox-biome="the-end"] { --jukebox-glass-rgb: 36 21 65; }
+.world-tools[data-jukebox-biome="credits"] { --jukebox-glass-rgb: 29 28 42; }
+
 .alpi-jukebox {
   box-sizing: border-box;
   display: grid;
@@ -12,7 +20,7 @@
   min-block-size: var(--world-tool-height);
   padding-inline-start: 7px;
   border-radius: 5px;
-  background: rgb(14 35 53 / 89%);
+  background: rgb(var(--jukebox-glass-rgb, 9 30 49) / 89%);
   color: #f4faff;
   box-shadow: inset 0 0 0 1px rgb(223 241 255 / 21%), 0 3px 10px rgb(5 20 34 / 24%);
   text-align: left;
@@ -20,7 +28,7 @@
 }
 @supports (backdrop-filter: blur(1px)) {
   .alpi-jukebox {
-    background: rgb(9 30 49 / 51%);
+    background: rgb(var(--jukebox-glass-rgb, 9 30 49) / 51%);
     backdrop-filter: blur(12px) saturate(132%);
   }
 }

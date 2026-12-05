@@ -1,3 +1,4 @@
+import type { SectionId } from '../data/sections'
 import { useLang } from '../i18n'
 import { AlpiJukebox } from './AlpiJukebox'
 import { PixelIcon } from './PixelIcon'
@@ -7,13 +8,14 @@ type Props = {
   found: number
   total: number
   showJukebox: boolean
+  biome: SectionId
 }
 
-export function LanguageToggle({ onOpenBook, found, total, showJukebox }: Props) {
+export function LanguageToggle({ onOpenBook, found, total, showJukebox, biome }: Props) {
   const { lang, setLang, t } = useLang()
 
   return (
-    <div className="world-tools">
+    <div className="world-tools" data-jukebox-biome={biome}>
       {showJukebox && <AlpiJukebox />}
       <button
         type="button"

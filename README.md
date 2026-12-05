@@ -51,7 +51,7 @@ complete. Credits displays a demo discoverer if the Hall of Discovery is empty.
 
 ### Alpi’s Jukebox (Vercel)
 
-Append `?jukebox=demo` to the homepage URL for a labeled sample. The live widget sits at the top of Overworld and links to Spotify. It never plays audio or controls the owner’s Spotify account. The demo links the original Mayreel poses from the [Guardian Tales Fan Kit](https://drive.google.com/drive/folders/1J7RQ5xUHAQyahSvyZrsxqArjrOifDgKN), credited to Kong Studios and Kakao Games. The linked PNGs are not bundled or loaded by the live playback mode.
+Append `?jukebox=demo` to the homepage URL for a labeled sample. The widget stays at the top across all portfolio biomes, tinting its glass to match each backdrop, and links to Spotify. It never plays audio or controls the owner’s Spotify account. The demo links the original Mayreel poses from the [Guardian Tales Fan Kit](https://drive.google.com/drive/folders/1J7RQ5xUHAQyahSvyZrsxqArjrOifDgKN), credited to Kong Studios and Kakao Games. The linked PNGs are not bundled or loaded by the live playback mode.
 
 1. Create a Web API app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) using your Spotify Premium account. Register the exact redirect URL `http://127.0.0.1:4389/callback`.
 2. On your own computer run `node scripts/connect-spotify.mjs YOUR_SPOTIFY_CLIENT_ID`. Open the printed Spotify URL and approve read-only playback access.

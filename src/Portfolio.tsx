@@ -308,7 +308,8 @@ export function Portfolio() {
           onOpenBook={openBook}
           found={unlocked.size}
           total={ACHIEVEMENTS.length}
-          showJukebox={entered && active === 0 && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
+          biome={current.id}
+          showJukebox={entered && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
         />
         <MusicControls />
         <Hotbar active={active} progress={progress} onSelect={goTo} onDiscovery={launchDiscovery} />
