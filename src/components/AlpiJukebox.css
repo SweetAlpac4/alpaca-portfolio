@@ -55,13 +55,36 @@
   }
 }
 
+/* The three poses animate independently; the Spotify link never moves. */
+.alpi-pose { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .alpi-jukebox__open svg { animation: alpi-hello-hop 4.8s ease-in-out infinite; }
-  .alpi-jukebox__open:hover svg,
-  .alpi-jukebox__open:focus-visible svg { animation-duration: 1.8s; }
+  .alpi-pose--typing { animation: alpi-typing-pose 12s step-end infinite; }
+  .alpi-pose--singing { animation: alpi-singing-pose 12s step-end infinite; }
+  .alpi-pose--pouting { animation: alpi-pouting-pose 12s step-end infinite; }
+  .alpi-neutral-mouth { animation: alpi-neutral-face 12s step-end infinite; }
+  .alpi-key-paws { animation: alpi-type-taps .36s step-end infinite; }
+  .alpi-song-note { animation: alpi-note-up 1s ease-out infinite; }
 }
-@keyframes alpi-hello-hop {
-  0%, 73%, 89%, 100% { transform: translateY(0); }
-  80% { transform: translateY(-3px); }
-  94% { transform: translateY(-1px); }
+@keyframes alpi-typing-pose {
+  0%, 28%, 100% { opacity: 0; }
+  5% { opacity: 1; }
+}
+@keyframes alpi-singing-pose {
+  0%, 58%, 100% { opacity: 0; }
+  35% { opacity: 1; }
+}
+@keyframes alpi-pouting-pose {
+  0%, 88%, 100% { opacity: 0; }
+  68% { opacity: 1; }
+}
+@keyframes alpi-neutral-face {
+  0%, 58%, 88%, 100% { opacity: 1; }
+  35%, 68% { opacity: 0; }
+}
+@keyframes alpi-type-taps {
+  50% { transform: translateY(1px); }
+}
+@keyframes alpi-note-up {
+  from { transform: translateY(1px); opacity: 1; }
+  to { transform: translateY(-2px); opacity: .45; }
 }
