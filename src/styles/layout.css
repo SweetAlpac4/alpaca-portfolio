@@ -529,6 +529,7 @@ button.hero__role:hover {
 
 
 .world-tools {
+  --world-tool-height: 36px;
   position: fixed;
   top: 14px;
   right: 14px;
@@ -546,7 +547,7 @@ button.hero__role:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--world-tool-height);
   padding: 4px 8px;
   background: rgba(20, 20, 24, 0.82);
   border: 2px solid #000;
@@ -1209,8 +1210,8 @@ button.hero__role:hover {
 }
 
 @media (pointer: coarse) {
-  .world-tools { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
-  .world-tools__book, .lang__btn { min-width: 44px; min-height: 44px; }
+  .world-tools { --world-tool-height: 44px; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
+  .world-tools__book, .lang__btn { min-width: 44px; min-height: var(--world-tool-height, 44px); }
   .hotbar { bottom: max(6px, env(safe-area-inset-bottom)); }
   .hotbar .hotbar__slot { width: clamp(40px, 12vw, 46px); height: 44px; }
   .xp { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 56px); }

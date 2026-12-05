@@ -304,7 +304,13 @@ export function Portfolio() {
           />
         </div>
 
-        <LanguageToggle onOpenBook={openBook} found={unlocked.size} total={ACHIEVEMENTS.length} />
+        <LanguageToggle
+          onOpenBook={openBook}
+          found={unlocked.size}
+          total={ACHIEVEMENTS.length}
+          biome={current.id}
+          showJukebox={entered && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
+        />
         <MusicControls />
         <Hotbar active={active} progress={progress} onSelect={goTo} onDiscovery={launchDiscovery} />
         {entered && <MapButton buttonRef={mapButton} onClick={openMap} />}

@@ -49,6 +49,18 @@ and ticket redemption require a configured Supabase project.
 When running the Vite dev server on localhost, the Achievement Book starts
 complete. Credits displays a demo discoverer if the Hall of Discovery is empty.
 
+### Alpi’s Jukebox (Vercel)
+
+Append `?jukebox=demo` to the homepage URL for a labeled sample. The widget stays at the top across all portfolio biomes, tinting its glass to match each backdrop, and links to Spotify. It never plays audio or controls the owner’s Spotify account. The demo links the original Mayreel poses from the [Guardian Tales Fan Kit](https://drive.google.com/drive/folders/1J7RQ5xUHAQyahSvyZrsxqArjrOifDgKN), credited to Kong Studios and Kakao Games. The linked PNGs are not bundled or loaded by the live playback mode.
+
+1. Create a Web API app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) using your Spotify Premium account. Register the exact redirect URL `http://127.0.0.1:4389/callback`.
+2. On your own computer run `node scripts/connect-spotify.mjs YOUR_SPOTIFY_CLIENT_ID`. Open the printed Spotify URL and approve read-only playback access.
+3. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_REFRESH_TOKEN` as **server-only** variables in your Vercel project, initially for **Preview** only. Redeploy the branch and open it **without** `?jukebox=demo`. Never prefix the variables with `VITE_`, commit the token, or paste it into chat.
+4. Play a song on Spotify. The widget shows only its title, artist, play/pause state, and a Spotify link. It's hidden when unconfigured, idle with no track, or in a Spotify Private Session. If you later deliberately enable Production variables, site visitors will be able to see that playback information.
+5. Spotify [expires refresh tokens after six months](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration). Re-run the local authorization and update the Vercel token then. To turn the widget off, revoke app access in Spotify or remove the Vercel variables and redeploy.
+
+Run `node --test tests/jukebox.test.js` for mocked playback and privacy checks.
+
 ## Supabase setup
 
 1. Create a project (Singapore region).
