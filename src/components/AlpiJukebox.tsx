@@ -107,10 +107,25 @@ export function AlpiJukebox() {
           <path fill="#9b8068" d="M5 3h3v5H5zm11 0h3v5h-3z" />
           <path fill="#f6ecda" d="M6 4h2v3h8V4h2v9h-2v3H8v-3H6z" />
           <path fill="#dac6a7" d="M8 11h8v4H8zm-2-7h1v2H6zm11 0h1v2h-1z" />
-          <path fill="#162521" d="M8 9h2v2H8zm6 0h2v2h-2zm-3 3h2v1h-2z" />
+          <path fill="#162521" d="M8 9h2v2H8zm6 0h2v2h-2z" />
+          <path className="alpi-neutral-mouth" fill="#162521" d="M11 12h2v1h-2z" />
           <path fill="#66d0b3" d="M6 16h3v2h6v-2h3v2h2v4H4v-4h2z" />
           <path fill="#2e8577" d="M4 20h16v2H4zm5-2h2v1H9zm4 0h2v1h-2z" />
           <path fill="#e3fff2" d="M10 19h1v2h-1zm3 0h1v2h-1z" />
+          <g className="alpi-pose alpi-pose--typing">
+            <path fill="#253943" d="M4 18h16v1h1v3h-1v1H4v-1H3v-3h1z" />
+            <path fill="#b5d7ec" d="M6 20h2v1H6zm3 0h2v1H9zm4 0h2v1h-2zm3 0h2v1h-2zm-7 2h6v1H9z" />
+            <path className="alpi-key-paws" fill="#f6ecda" d="M6 18h3v2H6zm9 0h3v2h-3z" />
+          </g>
+          <g className="alpi-pose alpi-pose--singing">
+            <path fill="#52332c" d="M11 11h2v1h1v2h-4v-2h1z" />
+            <path fill="#ffb39e" d="M11 13h2v1h-2z" />
+            <path className="alpi-song-note" fill="#bdeaff" d="M20 6h4v2h-2v4h-1v1h-3v-2h2z" />
+          </g>
+          <g className="alpi-pose alpi-pose--pouting">
+            <path fill="#ee9ca2" d="M7 11h2v1H7zm8 0h2v1h-2z" />
+            <path fill="#8e525c" d="M11 11h2v1h-2zm-1 1h1v1h-1zm3 0h1v1h-1zm-2 1h2v1h-2z" />
+          </g>
         </svg>
       </a>
     </aside>
