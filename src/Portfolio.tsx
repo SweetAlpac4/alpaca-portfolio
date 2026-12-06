@@ -63,6 +63,7 @@ export function Portfolio() {
 
   const content = data ?? fallbackContent
   const worldRef = useRef<HTMLDivElement>(null)
+  const biomeSeam = useRef<{ from: Element; to: Element } | null>(null)
   const portfolioRef = useRef<HTMLDivElement>(null)
   const mapButton = useRef<HTMLButtonElement>(null)
   const restoreMapFocus = useRef(false)
@@ -159,6 +160,24 @@ export function Portfolio() {
   const onScroll = useCallback(() => {
     const el = worldRef.current
     if (!el) return
+    // Animate only the two backgrounds that currently share the viewport.
+    const position = Math.max(0, el.scrollTop / Math.max(1, el.clientHeight))
+    const fromIndex = Math.floor(position)
+    const between = position - fromIndex
+    const strength = between > .001 && between < .999 ? Math.sin(Math.PI * between) : 0
+    const from = strength ? el.children[fromIndex] : null
+    const to = strength ? el.children[fromIndex + 1] : null
+    if (biomeSeam.current?.from !== from || biomeSeam.current?.to !== to) {
+      biomeSeam.current?.from.removeAttribute('data-biome-seam')
+      biomeSeam.current?.to.removeAttribute('data-biome-seam')
+      if (from && to) {
+        from.setAttribute('data-biome-seam', 'out')
+        to.setAttribute('data-biome-seam', 'in')
+      }
+      biomeSeam.current = from && to ? { from, to } : null
+    }
+    if (from && to) el.style.setProperty('--biome-seam-strength', strength.toFixed(3))
+    else if (el.style.getPropertyValue('--biome-seam-strength')) el.style.removeProperty('--biome-seam-strength')
     const max = el.scrollHeight - el.clientHeight
     setProgress(max > 0 ? el.scrollTop / max : 0)
     const index = Math.max(
