@@ -1227,3 +1227,30 @@ button.hero__role:hover {
   .music { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 58px); right: max(8px, env(safe-area-inset-right)); }
   .credits__actions { top: max(72px, calc(env(safe-area-inset-top) + 58px)); left: max(8px, env(safe-area-inset-left)); }
 }
+
+/* Move only the existing artwork while adjoining biomes overlap. */
+@media (prefers-reduced-motion: no-preference) {
+  .biome[data-biome-seam="out"] {
+    --biome-seam-offset: 2.6dvh;
+    --biome-seam-edge: 0deg;
+  }
+
+  .biome[data-biome-seam="in"] {
+    --biome-seam-offset: -2.6dvh;
+    --biome-seam-edge: 180deg;
+  }
+
+  .biome[data-biome-seam] :is(.biome__bg img, .stars) {
+    scale: calc(1 + var(--biome-seam-strength, 0) * .075);
+    translate: 0 calc(var(--biome-seam-strength, 0) * var(--biome-seam-offset));
+  }
+
+  .biome[data-biome-seam] :is(.biome__bg, .stars)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: calc(var(--biome-seam-strength, 0) * .76);
+    background: linear-gradient(var(--biome-seam-edge), #111013 0%, transparent 48%);
+  }
+}
