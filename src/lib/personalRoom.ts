@@ -110,7 +110,9 @@ out float emissive;
 out vec4 shadowPosition;
 void main() {
   vec3 posed = position;
-  if (tile >= 24.0 && tile <= 32.0) {
+  // Gold flower centers share the plush deformation; other gold stays rigid.
+  bool flowerCenter = abs(tile - 22.0) < .5 && distance(position, vec3(-2.18, 1.80, -1.25)) < 1.0;
+  if ((tile >= 24.0 && tile <= 32.0) || flowerCenter) {
     vec3 pivot = vec3(-2.18, 1.10, -1.25);
     posed = pivot + (position - pivot) * vec3(1.0 + squish * .22, 1.0 - squish * .28, 1.0 + squish * .18);
   }
@@ -186,6 +188,14 @@ void main() {
   vec2 cell = vec2(mod(id, 8.0), floor(id / 8.0));
   vec2 coordinate = (cell * 64.0 + clamp(fract(textureUv) * 64.0, vec2(.5), vec2(63.5))) / 512.0;
   vec3 base = pow(texture(atlas, coordinate).rgb, vec3(2.2));
+  // Analytic key edges stay crisp when the camera approaches the slim laptop.
+  if (id == 19.0) {
+    vec2 keys = fract(textureUv * vec2(14.0, 5.0));
+    vec2 edge = min(keys, 1.0 - keys);
+    vec2 aa = max(fwidth(textureUv * vec2(14.0, 5.0)), vec2(.001));
+    float cap = smoothstep(.07-aa.x, .07+aa.x, edge.x) * smoothstep(.10-aa.y, .10+aa.y, edge.y);
+    base = pow(mix(vec3(.12,.15,.17), vec3(.29,.33,.35), cap), vec3(2.2));
+  }
   bool plush = id >= 24.0 && id <= 32.0;
   if (id == 26.0 || id == 32.0) {
     base = pow(vec3(.25,.59,.25), vec3(2.2));
@@ -568,10 +578,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(draw)
     }
     function resize() {
-      const pixelBudget = 3_200_000
+      const pixelBudget = laptopOpen ? 8_000_000 : 3_200_000
       const pixelRatio = Math.min(
-        window.devicePixelRatio || 1,
-        2,
+        Math.max(window.devicePixelRatio || 1, laptopOpen ? 1.5 : 1),
+        laptopOpen ? 2.5 : 2,
         Math.sqrt(pixelBudget / Math.max(1, canvas.clientWidth * canvas.clientHeight)),
       )
       const nextWidth = Math.max(1, Math.round(canvas.clientWidth * pixelRatio))
