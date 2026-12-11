@@ -141,7 +141,9 @@ docs/screenshots/   # gameplay and Achievement Book screenshots
 
 ## Minigames
 
-Select **Minigames** at the top of the portfolio, or press `M`, to enter Alpi’s voxel room. Drag to look around, switch between sunset and night, and click the laptop or choose **Open laptop**. Pick one of the six games on its screen, then use the play button in that world. The laptop library also works on devices without WebGL 2.
+![Alpi’s voxel room at sunset, with the laptop on the desk beside the window](docs/screenshots/personal-room.webp)
+
+Select **Minigames** at the top of the portfolio, or press `M`, to enter Alpi’s voxel room. Drag to look around, scroll or pinch to zoom, and switch between sunset and night. Tap the laptop or choose **Open laptop** to sit at the desk. Pick one of the six games on its screen, then use the play button in that world. The laptop library also works on devices without WebGL 2.
 
 You can reopen the room from a game world to choose another destination. `Esc` steps back from the laptop to the room, closes the room, or exits an open game. **Back to portfolio** returns you to the section you left. The hotbar, arrow keys, and `1`–`6` move between portfolio sections. See the [personal room handoff](docs/personal-room/README.md) for implementation and verification details.
 

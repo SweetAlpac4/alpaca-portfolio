@@ -24,63 +24,7 @@
 .map-glyph i:nth-child(2) { transform: skewY(12deg); background: linear-gradient(135deg, #c2ac79 30%, #677956 30% 65%, #c2ac79 65%); }
 .map-glyph i:last-child { background: linear-gradient(135deg, #e9d6a3 38%, #aa5340 38% 48%, #e9d6a3 48% 75%, #ac9859 75%); }
 
-.game-map {
-  width: min(1120px, calc(100vw - 32px), calc((100dvh - 150px) * 1.7778));
-  max-height: calc(100dvh - 24px);
-  margin: auto;
-  padding: 0;
-  overflow: auto;
-  color: #fff2d3;
-  background: #192329;
-  border: 2px solid #b6a17a;
-  box-shadow: 0 24px 100px #000a, 0 0 0 5px #141b20;
-  animation: atlas-open 260ms ease-out both;
-}
-.game-map::backdrop { background: #070e16c9; backdrop-filter: blur(8px); }
-.game-map__sheet { padding: 8px; }
-.game-map__head { display: flex; align-items: center; gap: 16px; padding: 14px 14px 20px; }
-.game-map__heading { flex: 1; }
-.game-map__heading h2 { margin: 0; font-size: clamp(1.1rem, 2.4vw, 1.6rem); }
-.game-map__heading p { margin: 7px 0 0; color: #becac9; font-size: .75rem; line-height: 1.5; }
-.game-map__close { width: 44px; min-height: 44px; padding: 0; font-size: 1.35rem; }
-.game-map__trail { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16 / 9; margin: 0; padding: 0; list-style: none; background: #173c44; }
-.game-map__landscape { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .game-map__art { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.game-map__landscape::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 50px #091b2366; pointer-events: none; }
-.game-map__stop { position: absolute; width: 28%; left: var(--map-x); top: var(--map-y); transform: translate(-50%, -50%); }
-.game-map__stop[data-destination="fishing"] { --map-x: 18%; --map-y: 43%; --marker: #b5e4ac; }
-.game-map__stop[data-destination="cave"] { --map-x: 50%; --map-y: 43%; --marker: #f7d093; }
-.game-map__stop[data-destination="silent-steps"] { --map-x: 82%; --map-y: 43%; --marker: #84e0d4; }
-.game-map__stop[data-destination="flight"] { --map-x: 18%; --map-y: 92%; --marker: #e3bff7; }
-.game-map__stop[data-destination="nether"] { --map-x: 50%; --map-y: 92%; --marker: #ffc090; }
-.game-map__stop[data-destination="furnace"] { --map-x: 82%; --map-y: 92%; --marker: #a1ede3; }
-.game-map__stop button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 62px;
-  padding: 9px 12px;
-  text-align: left;
-  color: #fff9e9;
-  background: #111b21ed;
-  border: 1px solid #8f9c947a;
-  box-shadow: 0 4px 0 #090f14a3, inset 0 2px #e8d9b91a;
-  cursor: pointer;
-  transition: transform 180ms ease-out, background 180ms, border-color 180ms;
-}
-.game-map__stop button::before { content: ''; position: absolute; bottom: 100%; left: calc(50% - 1px); width: 2px; height: 18px; background: var(--marker); box-shadow: 0 -4px 0 2px var(--marker); }
-.game-map__pin { display: grid; flex: 0 0 34px; place-items: center; }
-.game-map__pin svg { width: 34px; height: 34px; filter: drop-shadow(0 2px #0008); }
-.game-map__label { display: grid; gap: 5px; min-width: 0; }
-.game-map__label strong { font-size: clamp(.67rem, 1.05vw, .88rem); line-height: 1.35; }
-.game-map__label small { color: var(--marker); font-size: .62rem; line-height: 1.2; }
-.game-map__arrow { margin-left: auto; color: var(--marker); }
-.game-map__stop button:is(:hover, :focus-visible, [aria-current]) { border-color: var(--marker); background-color: #1b3036; transform: translateY(-4px); }
-.game-map__stop button[aria-current] { box-shadow: 0 3px 0 var(--marker); }
-.game-map__stop button:focus-visible { outline: 3px solid #fff5d9; outline-offset: 4px; }
-@keyframes atlas-open { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 
 .game-world { position: fixed; z-index: 62; inset: 0; isolation: isolate; display: grid; align-items: center; overflow: hidden; background: #18212b; }
 .game-world-toasts { position: relative; z-index: 79; }
@@ -140,54 +84,16 @@
   .game-world__art { object-position: 72% center; }
   .game-world[data-destination="fishing"] .game-world__art { object-position: 65% center; }
   .game-world__shade { background: linear-gradient(0deg, #050d18dd, #07142380 23%, transparent 64%, #09121d22); }
-  .game-map { width: min(580px, calc(100vw - 24px)); }
-  .game-map__head { gap: 10px; padding: 8px 6px 15px; }
-  .game-map__head > .map-glyph { display: none; }
-  .game-map__heading p { max-width: 30ch; font-size: .66rem; }
-  .game-map__trail { aspect-ratio: 480 / 660; }
-  .game-map__stop { width: 44%; }
-  .game-map__stop[data-destination="fishing"] { --map-x: 25%; --map-y: 28%; }
-  .game-map__stop[data-destination="cave"] { --map-x: 75%; --map-y: 28%; }
-  .game-map__stop[data-destination="silent-steps"] { --map-x: 25%; --map-y: 60%; }
-  .game-map__stop[data-destination="furnace"] { --map-x: 75%; --map-y: 60%; }
-  .game-map__stop[data-destination="nether"] { --map-x: 25%; --map-y: 92%; }
-  .game-map__stop[data-destination="flight"] { --map-x: 75%; --map-y: 92%; }
-  .game-map__stop button { padding: 7px; gap: 6px; min-height: 50px; }
-  .game-map__stop button::before { height: 7px; box-shadow: none; }
-  .game-map__pin { flex-basis: 23px; }
-  .game-map__pin svg { width: 23px; height: 23px; }
-  .game-map__label strong { font-size: clamp(.65rem, 2.5vw, .8rem); }
-  .game-map__label small { font-size: .53rem; }
-  .game-map__arrow { display: none; }
-  .game-map__stop button:is(:hover, :focus-visible, [aria-current]) { transform: none; }
 }
 @media (max-width: 520px) {
   .game-world .music { bottom: max(10px, env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) and (min-width: 600px) {
-  .game-map { width: min(760px, calc(100vw - 24px)); }
-  .game-map__head { padding: 4px 8px 9px; }
-  .game-map__heading p { display: none; }
-  .game-map__trail { aspect-ratio: auto; height: calc(100dvh - 110px); min-height: 0; }
-  .game-map__stop { width: 28%; }
-  .game-map__stop[data-destination="fishing"] { --map-x: 18%; --map-y: 43%; }
-  .game-map__stop[data-destination="cave"] { --map-x: 50%; --map-y: 43%; }
-  .game-map__stop[data-destination="silent-steps"] { --map-x: 82%; --map-y: 43%; }
-  .game-map__stop[data-destination="furnace"] { --map-x: 82%; --map-y: 92%; }
-  .game-map__stop[data-destination="nether"] { --map-x: 50%; --map-y: 92%; }
-  .game-map__stop[data-destination="flight"] { --map-x: 18%; --map-y: 92%; }
-  .game-map__stop button { min-height: 44px; padding: 6px; gap: 6px; }
-  .game-map__pin svg { width: 23px; height: 23px; }
-  .game-map__label small { font-size: .53rem; }
-  .game-map__label strong { font-size: .65rem; }
-  .game-map__arrow { display: none; }
   .game-world__arrival { align-self: center; margin: 35px 5vw 0; padding: 30px 0; }
   .game-world__arrival h2 { font-size: 2rem; }
   .game-world__play { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-map { animation: none; }
-  .game-map__stop button { transition: none; }
   .sky-descent { display: none; }
 }
 

@@ -268,8 +268,8 @@ export function GameWorld({ id, covered, mapOpen, hasWardenRod, soulFlame, drago
 
   useLayoutEffect(() => {
     if (world.current) world.current.inert = covered || !!entering
-    if (!covered && !mapOpen && !entering) play.current?.focus({ preventScroll: true })
-  }, [covered, mapOpen, entering])
+    if (!covered && !entering) play.current?.focus({ preventScroll: true })
+  }, [covered, entering])
 
   return (
     <section ref={world} className="game-world" data-destination={id} data-entering-fishing={entering === 'fishing'} data-entering-mine={entering === 'mine'} data-entering-passage={entering === 'passage'} data-entering-furnace={entering === 'furnace'} data-entering-nether={entering === 'nether'} data-entering-flight={entering === 'flight'} aria-labelledby="game-world-title">

@@ -1,4 +1,4 @@
-import { createRoomGeometry } from './roomGeometry'
+import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
 
 export type RoomLighting = 'sunset' | 'night'
 export type RoomRenderer = {
@@ -9,7 +9,6 @@ export type RoomRenderer = {
 }
 
 type RoomOptions = {
-  reducedMotion: boolean
   onLaptop: () => void
   onApproach?: () => void
   onReady: () => void
@@ -20,7 +19,8 @@ type RoomOptions = {
 type Vector3 = [number, number, number]
 type Camera = { eye: Vector3; target: Vector3 }
 
-const LAPTOP: Vector3 = [1.35, 2.1, -2.36]
+const LAPTOP: Vector3 = [LAPTOP_SCREEN.x, LAPTOP_SCREEN.y, LAPTOP_SCREEN.z]
+const HALF_FOV_TAN = Math.tan(Math.PI / 8)
 const SUN: Vector3 = [-12, 7, 3]
 const SHADOW_SIZE = 2048
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value))
@@ -55,7 +55,7 @@ function lookAt(eye: Vector3, target: Vector3) {
   ])
 }
 function perspective(aspect: number) {
-  const scale = 1 / Math.tan(Math.PI / 8)
+  const scale = 1 / HALF_FOV_TAN
   const near = .08
   const far = 70
   return new Float32Array([
@@ -226,6 +226,21 @@ void main() {
   plane.x *= resolution.x / resolution.y;
   vec3 direction = normalize(cameraForward + cameraRight * plane.x + cameraUp * plane.y);
   float depth = texture(sceneDepth, uv).r * 2.0 - 1.0;
+  // Only background rays through the open window see the distant sky.
+  if (depth >= 1.0 && direction.x < -.001) {
+    vec3 windowPoint = eye + direction * ((-4.0 - eye.x) / direction.x);
+    if (abs(windowPoint.z) < 1.5 && windowPoint.y > 1.5 && windowPoint.y < 3.5) {
+      vec2 pixel = floor(vec2(1.5 - windowPoint.z, windowPoint.y - 1.5) * 16.0);
+      float altitude = pixel.y / 32.0;
+      vec3 sunsetSky = mix(vec3(.98, .70, .42), vec3(.43, .55, .65), altitude);
+      vec3 nightSky = mix(vec3(.21, .31, .40), vec3(.055, .095, .19), altitude);
+      original = mix(sunsetSky, nightSky, night);
+      float ridge = floor(6.0 + 3.0 * sin(pixel.x * .19) + 2.0 * cos(pixel.x * .40));
+      if (pixel.y <= ridge) original = mix(vec3(.37, .42, .40), vec3(.08, .14, .18), night);
+      if (max(abs(pixel.x - 30.0), abs(pixel.y - 20.0)) < 2.0)
+        original = mix(vec3(1.0, .89, .65), vec3(.72, .81, .88), night);
+    }
+  }
   float cameraDepth = 2.0 * .08 * 70.0 / (70.08 - depth * 69.92);
   float distanceToSurface = min(cameraDepth / max(dot(direction, cameraForward), .01), 28.0);
   // Shadow-tested scattering places the light shafts inside the window opening.
@@ -249,10 +264,18 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
   const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' })
   if (!context) throw new Error('WebGL 2 is unavailable')
   const gl = context
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const resources: (() => void)[] = []
   let disposed = false
-  let failed = false
   let frame = 0
+
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    cancelAnimationFrame(frame)
+    resources.reverse().forEach(release => release())
+    if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
 
   function shaderProgram(vertex: string, fragment: string) {
     const program = gl.createProgram()
@@ -326,11 +349,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const sceneProgram = shaderProgram(vertexSource, fragmentSource)
     const shadowProgram = shaderProgram(depthVertexSource, depthFragmentSource)
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
-    const geometry = createRoomGeometry()
-    const mesh = uploadMesh(geometry.vertices)
-    const shadowMesh = uploadMesh(geometry.shadowVertices)
+    const { vertices, visibleVertexCount, atlas: materialAtlas } = createRoomGeometry()
+    const mesh = uploadMesh(vertices)
     const atlas = texture()
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, geometry.atlas)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
     const shadowTexture = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
     const shadowBuffer = framebuffer()
@@ -346,8 +368,8 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.clear(gl.DEPTH_BUFFER_BIT)
     gl.useProgram(shadowProgram)
     matrix(shadowProgram, 'viewProjection', lightProjection)
-    gl.bindVertexArray(shadowMesh.vao)
-    gl.drawArrays(gl.TRIANGLES, 0, shadowMesh.count)
+    gl.bindVertexArray(mesh.vao)
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
 
     const sceneTexture = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -369,7 +391,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
 
     function orbitCamera(): Camera {
       const aspect = Math.max(.3, canvas.clientWidth / Math.max(1, canvas.clientHeight))
-      const distance = radius * Math.max(1, .98 / aspect)
+      const distance = radius * Math.max(1, 1.04 / aspect)
       const target: Vector3 = [0, 1.3, -.1]
       return {
         eye: [distance * Math.sin(azimuth) * Math.cos(elevation), target[1] + distance * Math.sin(elevation), distance * Math.cos(azimuth) * Math.cos(elevation)],
@@ -377,12 +399,26 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       }
     }
     function deskCamera(): Camera {
-      const aspect = Math.max(.3, canvas.clientWidth / Math.max(1, canvas.clientHeight))
-      const distance = Math.max(1.6 / (.82 * .828427 * aspect), .95 / (.72 * .828427))
+      const { clientWidth, clientHeight } = canvas
+      const fitWidth = clientWidth * .88 * LAPTOP_SCREEN.height / LAPTOP_SCREEN.width
+      // On phones, frame a readable slice of the display with the keyboard below.
+      const readableHeight = Math.min(420, clientHeight * .56)
+      const screenHeight = Math.max(1, Math.min(clientHeight * .72, clientHeight - 112, Math.max(fitWidth, readableHeight)))
+      const distance = LAPTOP_SCREEN.height * clientHeight / (2 * HALF_FOV_TAN * screenHeight)
       return { eye: [LAPTOP[0], LAPTOP[1], LAPTOP[2] + distance], target: LAPTOP }
     }
+    function positionLibrary() {
+      const { x, y, z, width: w, height: h } = LAPTOP_SCREEN
+      const topLeft = project([x - w / 2, y + h / 2, z], viewProjection)
+      const bottomRight = project([x + w / 2, y - h / 2, z], viewProjection)
+      const left = Math.max(0, (.5 + topLeft[0] / 2) * canvas.clientWidth)
+      const right = Math.min(canvas.clientWidth, (.5 + bottomRight[0] / 2) * canvas.clientWidth)
+      const top = (.5 - topLeft[1] / 2) * canvas.clientHeight
+      const bottom = (.5 - bottomRight[1] / 2) * canvas.clientHeight
+      options.onScreenBounds?.(left, top, right - left, bottom - top)
+    }
     function requestDraw() {
-      if (!disposed && !failed && !frame && !document.hidden) frame = requestAnimationFrame(draw)
+      if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(draw)
     }
     function resize() {
       const pixelBudget = 1_250_000
@@ -409,17 +445,17 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     }
     function draw(now: number) {
       frame = 0
-      if (disposed || failed || document.hidden) return
+      if (disposed || document.hidden) return
       try {
         resize()
         let completed = false
         if (transition) {
           const elapsed = now - transition.start
-          const progress = options.reducedMotion ? 1 : clamp(elapsed / 1650, 0, 1)
+          const progress = motion.matches ? 1 : clamp(elapsed / 1650, 0, 1)
           const eased = progress * progress * (3 - 2 * progress)
           camera = { eye: mix(transition.from.eye, transition.to.eye, eased), target: mix(transition.from.target, transition.to.target, eased) }
           boot = transition.opening ? clamp((elapsed - 1350) / 650, 0, 1) : 0
-          if (options.reducedMotion) boot = transition.opening ? 1 : 0
+          if (motion.matches) boot = transition.opening ? 1 : 0
           if (progress === 1 && (!transition.opening || boot === 1)) {
             completed = transition.opening
             transition = null
@@ -442,7 +478,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         bindTexture(sceneProgram, 'atlas', atlas, 0)
         bindTexture(sceneProgram, 'shadowMap', shadowTexture, 1)
         gl.bindVertexArray(mesh.vao)
-        gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
+        gl.drawArrays(gl.TRIANGLES, 0, visibleVertexCount)
 
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         gl.disable(gl.DEPTH_TEST)
@@ -461,16 +497,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         scalar(postProgram, 'night', night)
         gl.bindVertexArray(null)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
-        const projected = project(LAPTOP, viewProjection)
-        options.onLaptopPosition?.((projected[0] * .5 + .5) * canvas.clientWidth, (.5 - projected[1] * .5) * canvas.clientHeight)
-        const topLeft = project([LAPTOP[0] - .75, LAPTOP[1] + .425, LAPTOP[2] + .01], viewProjection)
-        const bottomRight = project([LAPTOP[0] + .75, LAPTOP[1] - .425, LAPTOP[2] + .01], viewProjection)
-        options.onScreenBounds?.(
-          (topLeft[0] * .5 + .5) * canvas.clientWidth,
-          (.5 - topLeft[1] * .5) * canvas.clientHeight,
-          (bottomRight[0] - topLeft[0]) * .5 * canvas.clientWidth,
-          (topLeft[1] - bottomRight[1]) * .5 * canvas.clientHeight,
-        )
+        if (!laptopOpen) {
+          const projected = project(LAPTOP, viewProjection)
+          options.onLaptopPosition?.((projected[0] * .5 + .5) * canvas.clientWidth, (.5 - projected[1] * .5) * canvas.clientHeight)
+        } else if (!transition) positionLibrary()
         if (firstFrame) {
           firstFrame = false
           options.onReady()
@@ -478,31 +508,31 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         if (completed) options.onLaptop()
         if (transition) requestDraw()
       } catch {
-        failed = true
+        dispose()
         options.onError()
       }
     }
     function approachLaptop() {
-      if (laptopOpen || disposed || failed) return
+      if (laptopOpen || disposed) return
       laptopOpen = true
       transition = { start: performance.now(), from: camera, to: deskCamera(), opening: true }
       options.onApproach?.()
       requestDraw()
     }
     function leaveLaptop() {
-      if (!laptopOpen || disposed || failed) return
+      if (!laptopOpen || disposed) return
       laptopOpen = false
       transition = { start: performance.now(), from: camera, to: orbitCamera(), opening: false }
       requestDraw()
     }
 
-    const pointers = new Map<number, { x: number; y: number; startX: number; startY: number }>()
+    const pointers = new Map<number, { x: number; y: number; startX: number; startY: number; dragged: boolean }>()
     let pinching = false
     let pinchDistance = 0
     function pointerDown(event: PointerEvent) {
       if (laptopOpen || transition || event.button > 0) return
       canvas.setPointerCapture(event.pointerId)
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY })
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, dragged: false })
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         pinchDistance = Math.hypot(a.x - b.x, a.y - b.y)
@@ -516,6 +546,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       const deltaY = event.clientY - pointer.y
       pointer.x = event.clientX
       pointer.y = event.clientY
+      if (Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY) >= 7) pointer.dragged = true
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         const distance = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
@@ -528,22 +559,32 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       camera = orbitCamera()
       requestDraw()
     }
+    function hitsLaptop(event: PointerEvent) {
+      const bounds = canvas.getBoundingClientRect()
+      const base = LAPTOP_BASE
+      const points = []
+      // Include the lid and the near edge of the keyboard from any orbit angle.
+      for (const x of [base.x - base.width / 2, base.x + base.width / 2]) {
+        points.push(project([x, LAPTOP_SCREEN.y + LAPTOP_SCREEN.height / 2, LAPTOP_SCREEN.z], viewProjection))
+        for (const z of [base.z - base.depth / 2, base.z + base.depth / 2]) {
+          points.push(project([x, base.y, z], viewProjection))
+        }
+      }
+      const xs = points.map(p => (.5 + p[0] / 2) * bounds.width)
+      const ys = points.map(p => (.5 - p[1] / 2) * bounds.height)
+      const x = event.clientX - bounds.left
+      const y = event.clientY - bounds.top
+      const slop = event.pointerType === 'touch' ? 9 : 3
+      return x >= Math.min(...xs) - slop && x <= Math.max(...xs) + slop
+        && y >= Math.min(...ys) - slop && y <= Math.max(...ys) + slop
+    }
     function pointerUp(event: PointerEvent) {
       const pointer = pointers.get(event.pointerId)
       if (!pointer) return
       pointers.delete(event.pointerId)
-      const wasClick = !pinching && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 7
+      const wasClick = !pinching && !pointer.dragged && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 7
       if (pointers.size === 0) pinching = false
-      if (wasClick && event.type !== 'pointercancel') {
-        const bounds = canvas.getBoundingClientRect()
-        const projected = project(LAPTOP, viewProjection)
-        const screenX = (projected[0] * .5 + .5) * bounds.width
-        const screenY = (.5 - projected[1] * .5) * bounds.height
-        const corner = project([LAPTOP[0] + .85, LAPTOP[1] + .55, LAPTOP[2]], viewProjection)
-        const hitWidth = Math.max(26, Math.abs(corner[0] - projected[0]) * bounds.width * .5)
-        const hitHeight = Math.max(22, Math.abs(corner[1] - projected[1]) * bounds.height * .5)
-        if (Math.abs(event.clientX - bounds.left - screenX) <= hitWidth && Math.abs(event.clientY - bounds.top - screenY) <= hitHeight) approachLaptop()
-      }
+      if (wasClick && event.type === 'pointerup' && hitsLaptop(event)) approachLaptop()
     }
     function wheel(event: WheelEvent) {
       event.preventDefault()
@@ -552,11 +593,8 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       camera = orbitCamera()
       requestDraw()
     }
-    function contextLost(event: Event) {
-      event.preventDefault()
-      failed = true
-      cancelAnimationFrame(frame)
-      frame = 0
+    function contextLost() {
+      dispose()
       options.onError()
     }
     function visibilityChanged() {
@@ -571,6 +609,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     canvas.addEventListener('pointermove', pointerMove)
     canvas.addEventListener('pointerup', pointerUp)
     canvas.addEventListener('pointercancel', pointerUp)
+    canvas.addEventListener('lostpointercapture', pointerUp)
     canvas.addEventListener('wheel', wheel, { passive: false })
     canvas.addEventListener('webglcontextlost', contextLost)
     document.addEventListener('visibilitychange', visibilityChanged)
@@ -580,6 +619,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       canvas.removeEventListener('pointermove', pointerMove)
       canvas.removeEventListener('pointerup', pointerUp)
       canvas.removeEventListener('pointercancel', pointerUp)
+      canvas.removeEventListener('lostpointercapture', pointerUp)
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('webglcontextlost', contextLost)
       document.removeEventListener('visibilitychange', visibilityChanged)
@@ -589,15 +629,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       approachLaptop,
       leaveLaptop,
       setLighting(mode) { lighting = mode; requestDraw() },
-      dispose() {
-        if (disposed) return
-        disposed = true
-        cancelAnimationFrame(frame)
-        resources.reverse().forEach(release => release())
-      },
+      dispose,
     }
   } catch (error) {
-    resources.reverse().forEach(release => release())
+    dispose()
     throw error
   }
 }

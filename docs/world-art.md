@@ -1,6 +1,6 @@
 # World artwork
 
-Minigame worlds and the world map are hand-drawn pixel art in `src/lib/worldArt.ts`, rendered by `src/components/WorldCanvas.tsx`. Terrain is cached on a canvas and the animated layer is drawn at 24 fps. Animations pause behind overlays and while the browser tab is hidden; reduced-motion renders a still scene. No raster backgrounds are used for the minigame worlds or map.
+The six minigame worlds use hand-drawn pixel art from `src/lib/worldArt.ts`. `WorldCanvas` caches each world's terrain and draws its animated layer at 24 fps. The animation pauses behind overlays, in hidden tabs, and with reduced motion. The laptop in Alpi's room uses still views of the same worlds for its game library. The room has a separate [WebGL renderer](personal-room/README.md).
 
 The approved sky and foreground cloud are the only retained imagegen assets. They appear after the loading screen and on returning to the portfolio, not on map travel. Their original built-in imagegen prompts are retained below.
 

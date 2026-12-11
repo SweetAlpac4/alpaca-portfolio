@@ -3,6 +3,10 @@ type Color = [number, number, number]
 type TexturePattern = (x: number, y: number, base: Color) => number[]
 type BoxOptions = { emissive?: number; singleTile?: boolean; shadowOnly?: boolean }
 
+// Front face of the display in world coordinates, shared with the desk camera.
+export const LAPTOP_SCREEN = { x: 1.35, y: 2.32, z: -2.35, width: 1.60, height: .95 }
+export const LAPTOP_BASE = { x: 1.35, y: 1.71, z: -2.0, width: 1.83, height: .12, depth: 1.03 }
+
 /** Original pixel materials and voxel furniture for the portfolio room. */
 export function createRoomGeometry() {
   let seed = 174
@@ -69,7 +73,7 @@ export function createRoomGeometry() {
   texture('bookGreen', [69, 100, 58])
   texture('paper', [218, 195, 145], (_x, y, base) => base.map(c => c - (y % 4 === 0 ? 15 : 0)))
   texture('lantern', [255, 188, 83], (x, y, base) => x === 0 || y === 0 ? [220, 129, 43] : base)
-  texture('keyboard', [62, 73, 73], (x, y, base) => base.map(c => c + (x % 3 === 0 || y % 4 === 0 ? -22 : 24)))
+  texture('keyboard', [62, 73, 73], (x, y, base) => base.map(c => c + (x % 2 === 0 || y % 4 === 0 ? -22 : 24)))
   texture('soil', [75, 46, 28])
   texture('mountain', [70, 114, 122], (x, y, base) => {
     if (x > 10 && x < 14 && y > 1 && y < 5) return [234, 187, 108]
@@ -102,7 +106,9 @@ export function createRoomGeometry() {
     for (const face of faces) {
       const u = options.singleTile ? 1 : face.width
       const v = options.singleTile ? 1 : face.height
-      const coordinates = [[0, v], [0, 0], [u, 0], [u, v]]
+      const coordinates = face.normal[1] === 0
+        ? [[0, v], [0, 0], [u, 0], [u, v]]
+        : [[0, v], [u, v], [u, 0], [0, 0]]
       for (const index of [0, 1, 2, 0, 2, 3]) {
         const point = face.points[index]
         const floorOcclusion = .62 + .38 * Math.min(1, Math.max(0, point[1]) / .8)
@@ -185,11 +191,13 @@ export function createRoomGeometry() {
     box(3.05, y, -1.82, .62, .35, .08, 'oak')
     box(3.05, y, -1.76, .17, .06, .05, 'gold')
   }
-  box(1.35, 1.71, -2.0, 1.83, .12, 1.03, 'metal')
+  const base = LAPTOP_BASE
+  box(base.x, base.y, base.z, base.width, base.height, base.depth, 'metal')
   box(1.35, 1.78, -2.16, 1.57, .024, .49, 'keyboard', { singleTile: true })
   box(1.35, 1.78, -1.74, .49, .025, .24, 'black')
-  box(1.35, 2.10, -2.43, 1.82, 1.12, .14, 'black')
-  box(1.35, 2.10, -2.355, 1.60, .95, .01, 'screen', { emissive: -1, singleTile: true })
+  const screen = LAPTOP_SCREEN
+  box(screen.x, screen.y, screen.z - .08, screen.width + .22, screen.height + .17, .14, 'black')
+  box(screen.x, screen.y, screen.z - .005, screen.width, screen.height, .01, 'screen', { emissive: -1, singleTile: true })
   box(2.18, 1.78, -1.97, .045, .02, .045, 'lantern', { emissive: .5 })
   box(.23, 1.75, -2.5, .35, .18, .48, 'bookBlue')
   box(.23, 1.85, -2.5, .29, .025, .43, 'paper')
@@ -265,8 +273,8 @@ export function createRoomGeometry() {
   box(-2.35, 2.75, -3.237, 1.50, .035, .02, 'trim')
 
   return {
-    vertices: new Float32Array(vertices),
-    shadowVertices: new Float32Array([...vertices, ...roof]),
+    vertices: new Float32Array([...vertices, ...roof]),
+    visibleVertexCount: vertices.length / 11,
     atlas,
   }
 }

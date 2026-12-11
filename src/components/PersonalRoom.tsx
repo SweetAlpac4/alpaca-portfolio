@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
-import type { RoomRenderer } from '../lib/personalRoom'
+import type { RoomLighting, RoomRenderer } from '../lib/personalRoom'
 import { GameLibrary, type GameWorldId } from './GameWorlds'
 import './PersonalRoom.css'
 
@@ -9,6 +9,7 @@ type Props = {
   onClose: () => void
   onTravel: (id: GameWorldId) => void
 }
+type View = 'room' | 'approaching' | 'laptop'
 
 export function PersonalRoom({ current, onClose, onTravel }: Props) {
   const { t } = useLang()
@@ -16,10 +17,12 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const laptop = useRef<HTMLButtonElement>(null)
   const screen = useRef<HTMLHeadingElement>(null)
+  const cancelApproach = useRef<HTMLButtonElement>(null)
   const renderer = useRef<RoomRenderer | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
-  const [view, setView] = useState<'room' | 'approaching' | 'laptop'>('room')
-  const [lighting, setLighting] = useState<'sunset' | 'night'>('sunset')
+  const [view, setView] = useState<View>('room')
+  const previousView = useRef<View>('room')
+  const [lighting, setLighting] = useState<RoomLighting>('sunset')
 
   useLayoutEffect(() => {
     const panel = dialog.current
@@ -32,12 +35,11 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
     const fail = () => {
       if (disposed) return
       setStatus('unavailable')
-      setView('room')
+      setView(current => current === 'approaching' ? 'laptop' : current)
     }
     void import('../lib/personalRoom').then(({ createPersonalRoom }) => {
       if (disposed || !canvas.current) return
       renderer.current = createPersonalRoom(canvas.current, {
-        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         onReady: () => { if (!disposed) setStatus('ready') },
         onError: fail,
         onApproach: () => { if (!disposed) setView('approaching') },
@@ -46,6 +48,14 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
           if (!laptop.current) return
           laptop.current.style.setProperty('--laptop-x', `${x}px`)
           laptop.current.style.setProperty('--laptop-y', `${y}px`)
+        },
+        onScreenBounds: (left, top, width, height) => {
+          const style = dialog.current?.style
+          if (!style) return
+          style.setProperty('--screen-left', `${left}px`)
+          style.setProperty('--screen-top', `${top}px`)
+          style.setProperty('--screen-width', `${width}px`)
+          style.setProperty('--screen-height', `${height}px`)
         },
       })
     }).catch(fail)
@@ -57,7 +67,10 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
   }, [])
 
   useLayoutEffect(() => {
-    if (view === 'laptop') screen.current?.focus({ preventScroll: true })
+    if (view === previousView.current) return
+    const target = view === 'laptop' ? screen : view === 'approaching' ? cancelApproach : laptop
+    target.current?.focus({ preventScroll: true })
+    previousView.current = view
   }, [view])
 
   function openLaptop() {
@@ -65,17 +78,15 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
       setView('laptop')
       return
     }
-    setView('approaching')
     renderer.current?.approachLaptop()
   }
 
   function backToRoom() {
     setView('room')
     renderer.current?.leaveLaptop()
-    laptop.current?.focus({ preventScroll: true })
   }
 
-  function changeLighting(mode: 'sunset' | 'night') {
+  function changeLighting(mode: RoomLighting) {
     setLighting(mode)
     renderer.current?.setLighting(mode)
   }
@@ -115,6 +126,9 @@ export function PersonalRoom({ current, onClose, onTravel }: Props) {
       )}
       <footer className="personal-room__footer">
         <p aria-live="polite">{view === 'approaching' ? t('room_booting') : view === 'room' && status === 'ready' ? t('room_hint') : ''}</p>
+        {view === 'approaching' && (
+          <button ref={cancelApproach} type="button" className="mc-btn mc-btn--ghost" onClick={backToRoom}>← {t('room_back')}</button>
+        )}
         {view === 'room' && status === 'ready' && (
           <div className="personal-room__lighting" role="group" aria-label={t('room_lighting')}>
             <button type="button" aria-pressed={lighting === 'sunset'} onClick={() => changeLighting('sunset')}>{t('room_sunset')}</button>
