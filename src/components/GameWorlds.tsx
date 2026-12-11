@@ -44,7 +44,7 @@ function RoomGlyph() {
 export function MapButton({ onClick, buttonRef }: { onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
   const { t } = useLang()
   return (
-    <button ref={buttonRef} type="button" className="mc-btn game-map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M" aria-label={t('room_title')} title={`${t('room_title')} (M)`} onClick={onClick}>
+    <button ref={buttonRef} type="button" className="game-map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M" aria-label={t('room_title')} title={`${t('room_title')} (M)`} onClick={onClick}>
       <RoomGlyph />
     </button>
   )

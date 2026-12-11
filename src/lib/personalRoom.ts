@@ -257,6 +257,13 @@ void main() {
     // Warm floor bounce preserves the texture in the unlit faces.
     light += vec3(.14, .075, .025) * (1.0 - night * .7) * max(-surfaceNormal.y, 0.0);
   }
+  // Warm reflected daylight keeps the chair's deepest contact shadows readable.
+  // Restrict the lift to wood around its base; brighter surfaces keep their bake.
+  if (id <= 1.0 && night < 1.0) {
+    vec3 chairDistance = abs(worldPosition - vec3(${LAPTOP_BASE.x.toFixed(2)}, .40, -.55)) / vec3(.70, .57, .70);
+    float chair = 1.0 - smoothstep(.80, 1.0, max(chairDistance.x, max(chairDistance.y, chairDistance.z)));
+    light += max(vec3(.22, .17, .115) - light, vec3(0.0)) * chair * (1.0 - night);
+  }
   vec3 result = base * light;
   if (plush) {
     float grazing = pow(1.0-abs(dot(normalize(eye-worldPosition),normal)), 3.0);
@@ -312,26 +319,40 @@ float noise(vec2 p) {
 }
 // The backdrop and open window share this sky and its cool ambient palette.
 vec3 sky(vec2 point, vec3 direction) {
+  vec3 cream = mix(vec3(1.0,.91,.77), vec3(.98,.72,.65), smoothstep(0.0,.5,point.y));
+  cream = mix(cream, vec3(.72,.65,.85), smoothstep(.45,1.0,point.y));
+  if (night <= 0.0) return cream;
   // World-space coordinates keep the stars in place while the camera orbits.
   vec2 p = direction.xz / (1.0 + abs(direction.y));
-  float band = exp(-pow((p.y - p.x * .48 - .18) * 5.0, 2.0));
-  float dust = noise(p * 5.0) * .5 + noise(p * 13.0) * .3 + noise(p * 32.0) * .2;
+  // Place the diagonal galactic plane above the room in the opening view.
+  vec2 galaxy = vec2(dot(p, normalize(vec2(1.0, .48))), (p.y - p.x * .48 + .46) / 1.11);
+  float cloud = noise(galaxy * vec2(7.0, 19.0)) * .5
+    + noise(galaxy * vec2(19.0, 43.0) + 12.3) * .3
+    + noise(galaxy * vec2(53.0, 97.0) + 31.7) * .2;
+  float crossBand = galaxy.y + (noise(vec2(galaxy.x * 9.0, 4.2)) - .5) * .045;
+  float halo = exp(-pow(crossBand * 5.0, 2.0));
+  float band = exp(-pow(crossBand * 12.0, 2.0));
+  float core = exp(-pow((galaxy.x + .48) * 3.2, 2.0));
+  // A broken, winding dust lane gives the glow depth instead of a flat stripe.
+  float lane = crossBand + .012 + (noise(vec2(galaxy.x * 23.0, 8.1)) - .5) * .035;
+  float dust = exp(-pow(lane * 65.0, 2.0)) * (.45 + cloud * .45);
+  float clouds = band * (.28 + cloud * cloud * 1.7) * (1.0 - dust * .85);
   vec3 stars = mix(vec3(.065, .10, .16), vec3(.15, .21, .28), clamp(.5 - direction.y * .65, 0.0, 1.0));
-  stars += band * (.12 + dust * dust * 1.8) * vec3(.035, .045, .065);
-  stars += exp(-length(p-vec2(.5,.25))*3.0) * vec3(.025,.04,.055);
-  for (int layer = 0; layer < 2; layer++) {
-    float scale = layer == 0 ? 135.0 : 65.0;
+  stars += halo * vec3(.027, .035, .065);
+  stars += clouds * mix(vec3(.17, .20, .29), vec3(.29, .25, .24), core * .7);
+  stars *= 1.0 - band * dust * .18;
+  for (int layer = 0; layer < 3; layer++) {
+    float scale = layer == 0 ? 270.0 : layer == 1 ? 135.0 : 65.0;
     vec2 cell = floor(p * scale);
     vec2 center = vec2(hash(cell), hash(cell + 41.7));
     vec2 delta = fract(p * scale) - center;
     float radius = length(delta);
-    float selected = step(layer == 0 ? .988 : .995, hash(cell + 13.2));
-    float core = 1.0 - smoothstep(.018, .12, radius);
-    float glow = exp(-radius * 9.0) * .32;
-    stars += selected * (core + glow) * .45 * mix(vec3(.6,.78,1.0), vec3(1.0,.87,.66), hash(cell+3.1));
+    float selected = step(layer == 0 ? .985 - band * .13 : layer == 1 ? .982 : .993, hash(cell + 13.2));
+    float starCore = 1.0 - smoothstep(.018, .12, radius);
+    float glow = exp(-radius * 9.0) * (layer == 0 ? .12 : .32);
+    float brightness = layer == 0 ? .24 : .58;
+    stars += selected * (starCore + glow) * brightness * mix(vec3(.6,.78,1.0), vec3(1.0,.87,.66), hash(cell+3.1));
   }
-  vec3 cream = mix(vec3(1.0,.91,.77), vec3(.98,.72,.65), smoothstep(0.0,.5,point.y));
-  cream = mix(cream, vec3(.72,.65,.85), smoothstep(.45,1.0,point.y));
   return mix(cream, stars, night);
 }
 void main() {
@@ -362,21 +383,6 @@ void main() {
       vec2 outside = max(abs(ground.xz-vec2(.25,.2))-vec2(4.15,3.65),vec2(0.0));
       float shadow = exp(-dot(outside,outside)*1.5);
       original *= 1.0-shadow*mix(.18,.12,night);
-    }
-  }
-  // Sunset keeps its pixel landscape; night uses the same sky everywhere.
-  if (depth >= 1.0 && direction.x < -.001) {
-    vec3 windowPoint = eye + direction * ((-4.0 - eye.x) / direction.x);
-    if (abs(windowPoint.z) < 1.5 && windowPoint.y > 1.5 && windowPoint.y < 3.5) {
-      vec2 pixel = floor(vec2(1.5 - windowPoint.z, windowPoint.y - 1.5) * 16.0);
-      float altitude = pixel.y / 32.0;
-      vec3 sunsetSky = sky(uv, direction);
-      vec3 windowColor = sunsetSky;
-      float ridge = floor(6.0 + 3.0 * sin(pixel.x * .19) + 2.0 * cos(pixel.x * .40));
-      if (pixel.y <= ridge) windowColor = vec3(.57, .49, .65);
-      if (max(abs(pixel.x - 30.0), abs(pixel.y - 20.0)) < 2.0)
-        windowColor = vec3(1.0, .89, .65);
-      original = mix(windowColor, sky(uv, direction), night);
     }
   }
   // Keep the room clear: coarse ray-marched shafts introduced visible bands.

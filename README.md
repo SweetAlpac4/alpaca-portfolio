@@ -356,6 +356,12 @@ npm run test:assets # asset progress, errors, and cancelled loading
 
 **Latest control correction:** exit and light toggle are 40×40px, rounded; sun/moon and exit use centered official `@radix-ui/react-icons` SVGs; exit icon is 17px inside the unchanged rounded frame. Opening the room focuses the dialog itself instead of the exit button, while keyboard focus indicators remain available.
 
+**Daytime correction:** removed the decorative sun and mountain landscape from the window. The window now shows the same sky as the outside backdrop in both modes. Keep the existing daytime sky; do not add an outdoor sun or golden-hour clouds.
+
+**Room entry and chair refinement:** retain the original pixel door with cleaner proportions. The entry shares the advancement book's square black border, translucent dark background, inset highlights, and hover styling; the owner chose square corners instead of rounded corners or a library home icon. A localized daylight fill lifts only the darkest wood shadows around the chair base, preserving the baked geometry and night lighting.
+
+**Latest night sky update:** a more visible diagonal Milky Way now crosses the backdrop, with layered star clouds, a winding dust lane, and denser stars along the band. Uses the existing world-space sky shader and lighting transition; sunset skips the galaxy calculations. Production build, room asset checks, and Chromium desktop/mobile checks (orbit, lighting toggle, reduced motion, laptop access) passed. Owner visual review remains open.
+
 
 Owner brief and implementation tracker. Keep this section updated in future sessions; do not require the owner to repeat the brief. Existing room design is approved overall; preserve it.
 

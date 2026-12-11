@@ -549,15 +549,22 @@ button.hero__role:hover {
   gap: 6px;
   min-height: var(--world-tool-height);
   padding: 4px 8px;
+  font-size: 0.62rem;
+}
+
+/* Shared frame for the advancement book and personal-room entry. */
+.world-tools__book,
+.game-map-toggle {
   background: rgba(20, 20, 24, 0.82);
   border: 2px solid #000;
+  border-radius: 0;
   box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.12), inset -2px -2px 0 rgba(0, 0, 0, 0.6);
   color: #e8d9ad;
-  font-size: 0.62rem;
   cursor: pointer;
 }
 
-.world-tools__book:hover {
+.world-tools__book:hover,
+.game-map-toggle:hover {
   color: #ffffa0;
   background: rgba(60, 66, 56, 0.9);
 }
