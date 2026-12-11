@@ -30,7 +30,7 @@ export function EndFlightGame({ onClose, onHome }: { onClose: () => void, onHome
 
   useEffect(() => {
     const dialog = panel.current
-    dialog?.showModal()
+    dialog?.closest('.personal-room__game') ? dialog.show() : dialog?.showModal()
     dialog?.querySelector<HTMLButtonElement>('.end-flight__action')?.focus()
     return () => dialog?.close()
   }, [])

@@ -1,3 +1,6 @@
+import roomLighting from '../assets/room/manifest.json'
+import dayLightingUrl from '../assets/room/day.png'
+import nightLightingUrl from '../assets/room/night.png'
 import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
 
 export type RoomLighting = 'sunset' | 'night'
@@ -5,6 +8,7 @@ export type RoomRenderer = {
   approachLaptop: () => void
   leaveLaptop: () => void
   setLighting: (mode: RoomLighting) => void
+  squish: () => void
   dispose: () => void
 }
 
@@ -13,6 +17,7 @@ type RoomOptions = {
   onApproach?: () => void
   onReady: () => void
   onError: () => void
+  onPlushPosition?: (x: number, y: number) => void
   onLaptopPosition?: (x: number, y: number) => void
   onScreenBounds?: (left: number, top: number, width: number, height: number) => void
 }
@@ -91,24 +96,33 @@ layout(location=2) in vec2 uv;
 layout(location=3) in float tile;
 layout(location=4) in float ambient;
 layout(location=5) in float emission;
+layout(location=6) in vec2 bakedUv;
 uniform mat4 viewProjection;
 uniform mat4 lightProjection;
+uniform float squish;
 out vec3 worldPosition;
 out vec3 surfaceNormal;
 out vec2 textureUv;
+out vec2 lightingUv;
 out float textureTile;
 out float ambientOcclusion;
 out float emissive;
 out vec4 shadowPosition;
 void main() {
-  worldPosition = position;
+  vec3 posed = position;
+  if (tile >= 24.0 && tile <= 32.0) {
+    vec3 pivot = vec3(-2.18, 1.10, -1.25);
+    posed = pivot + (position - pivot) * vec3(1.0 + squish * .22, 1.0 - squish * .28, 1.0 + squish * .18);
+  }
+  worldPosition = posed;
   surfaceNormal = normal;
   textureUv = uv;
+  lightingUv = bakedUv;
   textureTile = tile;
   ambientOcclusion = ambient;
   emissive = emission;
   shadowPosition = lightProjection * vec4(position, 1.0);
-  gl_Position = viewProjection * vec4(position, 1.0);
+  gl_Position = viewProjection * vec4(posed, 1.0);
 }`
 
 const fragmentSource = `#version 300 es
@@ -116,11 +130,15 @@ precision highp float;
 in vec3 worldPosition;
 in vec3 surfaceNormal;
 in vec2 textureUv;
+in vec2 lightingUv;
 in float textureTile;
 in float ambientOcclusion;
 in float emissive;
 in vec4 shadowPosition;
 uniform sampler2D atlas;
+uniform sampler2D dayLighting;
+uniform sampler2D nightLighting;
+uniform float bakedReady;
 uniform sampler2D shadowMap;
 uniform vec3 sunDirection;
 uniform vec3 eye;
@@ -131,44 +149,111 @@ out vec4 color;
 float sunlight() {
   vec3 coordinate = shadowPosition.xyz / shadowPosition.w * .5 + .5;
   if (any(lessThan(coordinate, vec3(0.0))) || any(greaterThan(coordinate, vec3(1.0)))) return 0.0;
-  float bias = max(.0011 * (1.0 - dot(surfaceNormal, sunDirection)), .0003);
+  float bias = max(.003 * (1.0 - dot(normalize(surfaceNormal), sunDirection)), .0015);
   float visibility = 0.0;
-  for (int x = -1; x <= 1; x++) {
-    for (int y = -1; y <= 1; y++) {
-      float depth = texture(shadowMap, coordinate.xy + vec2(float(x), float(y)) / 2048.0).r;
+  for (int x = -2; x <= 2; x++) {
+    for (int y = -2; y <= 2; y++) {
+      float depth = texture(shadowMap, coordinate.xy + vec2(float(x), float(y)) * 3.0 / 2048.0).r;
       visibility += step(coordinate.z - bias, depth);
     }
   }
-  return visibility / 9.0;
+  return visibility / 25.0;
 }
 vec3 lamp(vec3 position, vec3 hue, float intensity) {
   vec3 direction = position - worldPosition;
   float attenuation = 1.0 / (1.0 + dot(direction, direction) * .9);
-  return hue * intensity * attenuation * max(dot(surfaceNormal, normalize(direction)), .06);
+  return hue * intensity * attenuation * max(dot(normalize(surfaceNormal), normalize(direction)), .06);
 }
 vec3 filmic(vec3 value) {
   return clamp((value * (2.51 * value + .03)) / (value * (2.43 * value + .59) + .14), 0.0, 1.0);
 }
+float fleeceNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec3 q = vec3(127.1, 311.7, 74.7);
+  float a = mix(fract(sin(dot(i,q))*43758.5453), fract(sin(dot(i+vec3(1,0,0),q))*43758.5453), f.x);
+  float b = mix(fract(sin(dot(i+vec3(0,1,0),q))*43758.5453), fract(sin(dot(i+vec3(1,1,0),q))*43758.5453), f.x);
+  float c = mix(fract(sin(dot(i+vec3(0,0,1),q))*43758.5453), fract(sin(dot(i+vec3(1,0,1),q))*43758.5453), f.x);
+  float d = mix(fract(sin(dot(i+vec3(0,1,1),q))*43758.5453), fract(sin(dot(i+vec3(1,1,1),q))*43758.5453), f.x);
+  return mix(mix(a,b,f.y),mix(c,d,f.y),f.z);
+}
+float stitch(vec2 p, vec2 a, vec2 b) {
+  vec2 d = b-a;
+  return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.0,1.0));
+}
 void main() {
   float id = floor(textureTile + .5);
   vec2 cell = vec2(mod(id, 8.0), floor(id / 8.0));
-  vec2 coordinate = (cell * 16.0 + floor(fract(textureUv) * 16.0) + .5) / 128.0;
+  vec2 coordinate = (cell * 64.0 + clamp(fract(textureUv) * 64.0, vec2(.5), vec2(63.5))) / 512.0;
   vec3 base = pow(texture(atlas, coordinate).rgb, vec3(2.2));
-  vec3 ambientLight = mix(vec3(.19, .24, .29), vec3(.055, .095, .17), night);
-  // Ground and wall proximity give the block corners a soft contact shadow.
-  float wallContact = smoothstep(0.0, .65, worldPosition.z + 3.5);
-  float floorContact = smoothstep(0.0, .55, worldPosition.y);
-  float contact = .64 + .36 * max(wallContact, floorContact);
-  vec3 light = ambientLight * ambientOcclusion * contact;
-  light += max(dot(surfaceNormal, sunDirection), 0.0) * sunlight()
-    * mix(vec3(4.8, 2.8, 1.05), vec3(.24, .40, .8), night);
-  light += lamp(vec3(2.7, 3.0, -2.1), vec3(1.0, .48, .14), mix(1.5, 4.0, night));
-  light += lamp(vec3(-.85, 1.55, -2.75), vec3(1.0, .44, .12), mix(.9, 2.6, night));
-  light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), boot * 1.8);
-  // Warm floor bounce preserves the texture in the unlit faces.
-  light += vec3(.14, .075, .025) * (1.0 - night * .7) * max(-surfaceNormal.y, 0.0);
+  bool plush = id >= 24.0 && id <= 32.0;
+  if (id == 26.0 || id == 32.0) {
+    base = pow(vec3(.25,.59,.25), vec3(2.2));
+    if (id == 26.0 && dot(normalize(surfaceNormal), vec3(.46178,0,.88699)) > .48) {
+      vec2 p = textureUv;
+      float notch = .065 * exp(-pow(p.x / .17, 2.0));
+      float ellipse = length(vec2(p.x / .62, (p.y - .32 + notch) / .37));
+      float aa = max(fwidth(ellipse), .003);
+      float applique = 1.0 - smoothstep(1.0-aa,1.0+aa,ellipse);
+      vec3 cream = pow(vec3(.94,.89,.77), vec3(2.2));
+      // A narrow stitched edge defines a fabric applique without a raised muzzle.
+      cream *= 1.0 - .10 * smoothstep(.90,.99,ellipse);
+      base = mix(base, cream, applique);
+      vec2 eyes = abs(vec2(abs(p.x)-.24, p.y-.35)) - vec2(.057,.12);
+      float eye = 1.0-smoothstep(-.006,.006,max(eyes.x,eyes.y));
+      vec3 thread = mix(vec3(.12,.055,.09),vec3(.27,.11,.22),smoothstep(.32,.40,p.y));
+      base = mix(base,pow(thread,vec3(2.2)),eye*applique);
+      vec2 nose = abs(p-vec2(0,.20))-vec2(.042,.030);
+      float mark = 1.0-smoothstep(-.004,.004,max(nose.x,nose.y));
+      float mouth = min(stitch(p,vec2(0,.18),vec2(-.044,.085)),stitch(p,vec2(0,.18),vec2(.044,.085)));
+      mark = max(mark,1.0-smoothstep(.007,.014,mouth));
+      base = mix(base,vec3(.006),mark*applique);
+    }
+  }
+  if (plush) {
+    // Fine fleece is band-limited so it becomes soft cloth, not pixel noise, at a distance.
+    float detail = 1.0-smoothstep(.012,.035,length(fwidth(worldPosition)));
+    float nap = fleeceNoise(worldPosition * 160.0);
+    float weave = fleeceNoise(worldPosition * 48.0);
+    base *= .91 + weave * .14 + (nap-.5) * .25 * detail;
+  }
+  vec3 normal = normalize(surfaceNormal);
+  vec3 light;
+  if (bakedReady > .5) {
+    vec3 daylight = pow(texture(dayLighting, lightingUv).rgb, vec3(2.0)) * 4.0;
+    vec3 moonlight = pow(texture(nightLighting, lightingUv).rgb, vec3(2.0)) * 4.0;
+    light = mix(daylight, moonlight * 1.45, night);
+    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), boot * .8);
+  } else {
+    vec3 ambientLight = mix(vec3(.35, .38, .36), vec3(.11, .16, .22), night);
+    // Ground and wall proximity give the block corners a soft contact shadow.
+    float wallContact = smoothstep(0.0, .65, worldPosition.z + 3.5);
+    float floorContact = smoothstep(0.0, .55, worldPosition.y);
+    float contact = .88 + .12 * max(wallContact, floorContact);
+    // Broad contact shadows ground the furniture, with soft falloff on the floor.
+    float floorMask = 1.0 - smoothstep(.15, .55, worldPosition.y);
+    float bed = exp(-pow(length((worldPosition.xz - vec2(-2.35,-1.85)) / vec2(1.25,1.6)), 4.0));
+    float desk = exp(-pow(length((worldPosition.xz - vec2(1.8,-2.4)) / vec2(2.0,1.0)), 4.0));
+    float table = exp(-pow(length((worldPosition.xz - vec2(-.8,1.85)) / vec2(.9,.65)), 4.0));
+    contact *= 1.0 - floorMask * max(bed * .34, max(desk * .24, table * .32));
+    float adjacentWall = normal.z > .5 ? worldPosition.x + 4.0 : normal.x > .5 ? worldPosition.z + 3.5 : 2.0;
+    float cornerShade = .78 + .22 * smoothstep(0.0, 1.3, adjacentWall);
+    light = ambientLight * ambientOcclusion * contact * cornerShade * (.86 + .14 * max(normal.y, 0.0));
+    light += max(dot(normalize(surfaceNormal), sunDirection), 0.0) * sunlight()
+      * mix(vec3(1.4, 1.18, .86), vec3(.22, .32, .46), night);
+    light += lamp(vec3(2.7, 3.0, -2.1), vec3(1.0, .68, .36), mix(.8, 2.2, night));
+    light += lamp(vec3(-.85, 1.55, -2.75), vec3(1.0, .64, .32), mix(.6, 1.7, night));
+    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), boot * 1.8);
+    // Warm floor bounce preserves the texture in the unlit faces.
+    light += vec3(.14, .075, .025) * (1.0 - night * .7) * max(-surfaceNormal.y, 0.0);
+  }
   vec3 result = base * light;
-  if (emissive > 0.0) result += base * emissive * 3.0;
+  if (plush) {
+    float grazing = pow(1.0-abs(dot(normalize(eye-worldPosition),normal)), 3.0);
+    result += base * (.13 + grazing * .30) * mix(vec3(.85,.9,.8),vec3(.5,.65,.85),night);
+  }
+  result *= mix(mix(vec3(1.12,.93,.88), vec3(.94,.90,1.13), smoothstep(-3.0,3.0,worldPosition.x)), vec3(1.0), night);
+  if (emissive > 0.0) result += base * emissive * 1.5;
   if (emissive < -.5) {
     float sweep = smoothstep(.0, .15, boot - (1.0 - textureUv.y) * .6);
     vec3 screen = base * 1.7 + vec3(.035, .14, .10);
@@ -208,54 +293,86 @@ uniform vec3 cameraUp;
 uniform vec2 resolution;
 uniform float night;
 out vec4 color;
-float visibleSun(vec3 point) {
-  vec4 projected = lightProjection * vec4(point, 1.0);
-  vec3 coordinate = projected.xyz / projected.w * .5 + .5;
-  return step(coordinate.z - .0005, texture(shadowMap, coordinate.xy).r);
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
+}
+// The backdrop and open window share this sky and its cool ambient palette.
+vec3 sky(vec2 point, vec3 direction) {
+  // World-space coordinates keep the stars in place while the camera orbits.
+  vec2 p = direction.xz / (1.0 + abs(direction.y));
+  float band = exp(-pow((p.y - p.x * .48 - .18) * 5.0, 2.0));
+  float dust = noise(p * 5.0) * .5 + noise(p * 13.0) * .3 + noise(p * 32.0) * .2;
+  vec3 stars = mix(vec3(.065, .10, .16), vec3(.15, .21, .28), clamp(.5 - direction.y * .65, 0.0, 1.0));
+  stars += band * (.12 + dust * dust * 1.8) * vec3(.035, .045, .065);
+  stars += exp(-length(p-vec2(.5,.25))*3.0) * vec3(.025,.04,.055);
+  for (int layer = 0; layer < 2; layer++) {
+    float scale = layer == 0 ? 135.0 : 65.0;
+    vec2 cell = floor(p * scale);
+    vec2 center = vec2(hash(cell), hash(cell + 41.7));
+    vec2 delta = fract(p * scale) - center;
+    float radius = length(delta);
+    float selected = step(layer == 0 ? .988 : .995, hash(cell + 13.2));
+    float core = 1.0 - smoothstep(.018, .12, radius);
+    float glow = exp(-radius * 9.0) * .32;
+    stars += selected * (core + glow) * .45 * mix(vec3(.6,.78,1.0), vec3(1.0,.87,.66), hash(cell+3.1));
+  }
+  vec3 cream = mix(vec3(1.0,.91,.77), vec3(.98,.72,.65), smoothstep(0.0,.5,point.y));
+  cream = mix(cream, vec3(.72,.65,.85), smoothstep(.45,1.0,point.y));
+  return mix(cream, stars, night);
 }
 void main() {
   vec3 original = texture(sceneColor, uv).rgb;
+  // Edge-aware reconstruction reduces stair-stepping without blurring the materials.
+  vec2 texel = 1.0 / resolution;
+  vec3 n = texture(sceneColor, uv + vec2(0.0, texel.y)).rgb;
+  vec3 s = texture(sceneColor, uv - vec2(0.0, texel.y)).rgb;
+  vec3 e = texture(sceneColor, uv + vec2(texel.x, 0.0)).rgb;
+  vec3 w = texture(sceneColor, uv - vec2(texel.x, 0.0)).rgb;
+  float edge = max(length(n-s), length(e-w));
+  original = mix(original, (original * 4.0 + n + s + e + w) / 8.0, smoothstep(.12, .4, edge));
   vec3 bloom = vec3(0.0);
   for (int i = 0; i < 12; i++) {
     float angle = float(i) * 2.399963;
     vec2 offset = vec2(cos(angle), sin(angle)) * (3.0 + float(i) * 2.1) / resolution;
     vec3 sampleColor = texture(sceneColor, uv + offset).rgb;
-    bloom += sampleColor * smoothstep(.73, .99, max(sampleColor.r, max(sampleColor.g, sampleColor.b)));
+    bloom += (texture(sceneDepth, uv + offset).r < .99999 ? 1.0 : 0.0) * sampleColor * smoothstep(.73, .99, max(sampleColor.r, max(sampleColor.g, sampleColor.b)));
   }
   vec2 plane = (uv * 2.0 - 1.0) * .41421356;
   plane.x *= resolution.x / resolution.y;
   vec3 direction = normalize(cameraForward + cameraRight * plane.x + cameraUp * plane.y);
   float depth = texture(sceneDepth, uv).r * 2.0 - 1.0;
-  // Only background rays through the open window see the distant sky.
+  if (depth >= 1.0) {
+    original = sky(uv, direction);
+    if (direction.y < -.001) {
+      vec3 ground = eye + direction * ((-.52-eye.y) / direction.y);
+      vec2 outside = max(abs(ground.xz-vec2(.25,.2))-vec2(4.15,3.65),vec2(0.0));
+      float shadow = exp(-dot(outside,outside)*1.5);
+      original *= 1.0-shadow*mix(.18,.12,night);
+    }
+  }
+  // Sunset keeps its pixel landscape; night uses the same sky everywhere.
   if (depth >= 1.0 && direction.x < -.001) {
     vec3 windowPoint = eye + direction * ((-4.0 - eye.x) / direction.x);
     if (abs(windowPoint.z) < 1.5 && windowPoint.y > 1.5 && windowPoint.y < 3.5) {
       vec2 pixel = floor(vec2(1.5 - windowPoint.z, windowPoint.y - 1.5) * 16.0);
       float altitude = pixel.y / 32.0;
-      vec3 sunsetSky = mix(vec3(.98, .70, .42), vec3(.43, .55, .65), altitude);
-      vec3 nightSky = mix(vec3(.21, .31, .40), vec3(.055, .095, .19), altitude);
-      original = mix(sunsetSky, nightSky, night);
+      vec3 sunsetSky = sky(uv, direction);
+      vec3 windowColor = sunsetSky;
       float ridge = floor(6.0 + 3.0 * sin(pixel.x * .19) + 2.0 * cos(pixel.x * .40));
-      if (pixel.y <= ridge) original = mix(vec3(.37, .42, .40), vec3(.08, .14, .18), night);
+      if (pixel.y <= ridge) windowColor = vec3(.57, .49, .65);
       if (max(abs(pixel.x - 30.0), abs(pixel.y - 20.0)) < 2.0)
-        original = mix(vec3(1.0, .89, .65), vec3(.72, .81, .88), night);
+        windowColor = vec3(1.0, .89, .65);
+      original = mix(windowColor, sky(uv, direction), night);
     }
   }
-  float cameraDepth = 2.0 * .08 * 70.0 / (70.08 - depth * 69.92);
-  float distanceToSurface = min(cameraDepth / max(dot(direction, cameraForward), .01), 28.0);
-  // Shadow-tested scattering places the light shafts inside the window opening.
-  float scatter = 0.0;
-  float stepSize = distanceToSurface / 24.0;
-  float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-  for (int i = 0; i < 24; i++) {
-    vec3 point = eye + direction * ((float(i) + jitter) * stepSize);
-    bool inside = point.x > -3.92 && point.x < 4.0 && point.y > .1 && point.y < 4.0 && point.z > -3.42 && point.z < 3.5;
-    if (inside) scatter += visibleSun(point) * stepSize * .042;
-  }
-  vec3 lightHue = mix(vec3(1.0, .61, .26), vec3(.23, .40, .76), night);
-  vec3 result = original + bloom / 12.0 * .17 + lightHue * scatter * mix(1.0, .25, night);
+  // Keep the room clear: coarse ray-marched shafts introduced visible bands.
+  vec3 result = original + (depth < 1.0 ? 1.0 : 0.0) * bloom / 12.0 * .10;
   float vignette = 1.0 - smoothstep(.12, .85, distance(uv, vec2(.5)));
-  result *= .86 + .14 * vignette;
+  result *= .98 + .02 * vignette;
   color = vec4(result, 1.0);
 }`
 
@@ -315,7 +432,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     resources.push(() => gl.deleteFramebuffer(value))
     return value
   }
-  function uploadMesh(vertices: Float32Array) {
+  function uploadMesh(vertices: Float32Array, lightUvs: Float32Array) {
     const vao = gl.createVertexArray()
     const buffer = gl.createBuffer()
     if (!vao || !buffer) throw new Error('Unable to allocate room geometry')
@@ -328,6 +445,16 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       gl.enableVertexAttribArray(location)
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 44, offset * 4)
     })
+    const lightBuffer = gl.createBuffer()
+    if (!lightBuffer) throw new Error('Unable to allocate lightmap coordinates')
+    resources.push(() => gl.deleteBuffer(lightBuffer))
+    gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer)
+    // The shadow-only roof is appended after the visible vertices.
+    const coordinates = new Float32Array(vertices.length / 11 * 2)
+    coordinates.set(lightUvs)
+    gl.bufferData(gl.ARRAY_BUFFER, coordinates, gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(6)
+    gl.vertexAttribPointer(6, 2, gl.FLOAT, false, 8, 0)
     return { vao, count: vertices.length / 11 }
   }
   function matrix(program: WebGLProgram, name: string, value: Float32Array) {
@@ -349,9 +476,11 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const sceneProgram = shaderProgram(vertexSource, fragmentSource)
     const shadowProgram = shaderProgram(depthVertexSource, depthFragmentSource)
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
-    const { vertices, visibleVertexCount, atlas: materialAtlas } = createRoomGeometry()
-    const mesh = uploadMesh(vertices)
+    const { vertices, visibleVertexCount, lightUvs, atlas: materialAtlas } = createRoomGeometry()
+    const mesh = uploadMesh(vertices, lightUvs)
     const atlas = texture()
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
     const shadowTexture = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
@@ -371,19 +500,37 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.bindVertexArray(mesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
 
+    const dayLighting = texture()
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]))
+    const nightLighting = texture()
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]))
     const sceneTexture = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     const sceneDepth = texture()
     const sceneBuffer = framebuffer()
+    // Antialias the offscreen scene itself; context antialiasing cannot cover it.
+    const multisampleBuffer = framebuffer()
+    const colorSamples = gl.createRenderbuffer()
+    const depthSamples = gl.createRenderbuffer()
+    if (!colorSamples || !depthSamples) throw new Error('Unable to allocate antialiasing buffers')
+    resources.push(() => { gl.deleteRenderbuffer(colorSamples); gl.deleteRenderbuffer(depthSamples) })
+    const colorCounts = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array)
+    const depthCounts = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array)
+    const samples = Math.max(0, ...colorCounts.filter(n => n <= 4 && depthCounts.includes(n)))
     let width = 0
     let height = 0
     let azimuth = .64
     let elevation = .53
     let radius = 15
     let lighting: RoomLighting = 'sunset'
+    let nightBlend = 0
+    let lightingTransition: { from: number; to: number; start: number } | null = null
     let laptopOpen = false
+    let bakedReady = 0
+    let lightingSettled = false
     let firstFrame = true
+    let squishStart = -10000
     let boot = 0
     let viewProjection = new Float32Array(16)
     let transition: { start: number; from: Camera; to: Camera; opening: boolean } | null = null
@@ -421,10 +568,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(draw)
     }
     function resize() {
-      const pixelBudget = 1_250_000
+      const pixelBudget = 3_200_000
       const pixelRatio = Math.min(
         window.devicePixelRatio || 1,
-        canvas.clientWidth < 700 ? 1.25 : 1.5,
+        2,
         Math.sqrt(pixelBudget / Math.max(1, canvas.clientWidth * canvas.clientHeight)),
       )
       const nextWidth = Math.max(1, Math.round(canvas.clientWidth * pixelRatio))
@@ -440,6 +587,13 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTexture, 0)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sceneDepth, 0)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Unable to render room lighting')
+      gl.bindFramebuffer(gl.FRAMEBUFFER, multisampleBuffer)
+      for (const [buffer, format, attachment] of [[colorSamples, gl.RGBA8, gl.COLOR_ATTACHMENT0], [depthSamples, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] as const) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer)
+      }
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Unable to render antialiased room')
       if (transition) transition.to = laptopOpen ? deskCamera() : orbitCamera()
       else camera = laptopOpen ? deskCamera() : orbitCamera()
     }
@@ -461,12 +615,18 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
             transition = null
           }
         }
-        const night = lighting === 'night' ? 1 : 0
+        if (lightingTransition) {
+          const progress = motion.matches ? 1 : clamp((now - lightingTransition.start) / 650, 0, 1)
+          const eased = progress * progress * (3 - 2 * progress)
+          nightBlend = lightingTransition.from + (lightingTransition.to - lightingTransition.from) * eased
+          if (progress === 1) lightingTransition = null
+        }
+        const night = nightBlend
         viewProjection = multiply(perspective(width / height), lookAt(camera.eye, camera.target))
-        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneBuffer)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, multisampleBuffer)
         gl.viewport(0, 0, width, height)
         gl.enable(gl.DEPTH_TEST)
-        gl.clearColor(night ? .025 : .055, night ? .04 : .068, night ? .07 : .075, 1)
+        gl.clearColor(night ? .12 : .95, night ? .17 : .92, night ? .27 : .86, 1)
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
         gl.useProgram(sceneProgram)
         matrix(sceneProgram, 'viewProjection', viewProjection)
@@ -475,11 +635,19 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(sceneProgram, 'eye', camera.eye)
         scalar(sceneProgram, 'night', night)
         scalar(sceneProgram, 'boot', boot)
+        const squishAge = (now - squishStart) / 1000
+        scalar(sceneProgram, 'squish', motion.matches ? 0 : Math.exp(-squishAge * 5) * Math.sin(squishAge * 19))
+        scalar(sceneProgram, 'bakedReady', bakedReady)
+        bindTexture(sceneProgram, 'dayLighting', dayLighting, 2)
+        bindTexture(sceneProgram, 'nightLighting', nightLighting, 3)
         bindTexture(sceneProgram, 'atlas', atlas, 0)
         bindTexture(sceneProgram, 'shadowMap', shadowTexture, 1)
         gl.bindVertexArray(mesh.vao)
         gl.drawArrays(gl.TRIANGLES, 0, visibleVertexCount)
 
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampleBuffer)
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneBuffer)
+        gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         gl.disable(gl.DEPTH_TEST)
         gl.useProgram(postProgram)
@@ -498,15 +666,17 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         gl.bindVertexArray(null)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
         if (!laptopOpen) {
+          const plush = project([-2.18, 1.80, -1.25], viewProjection)
+          options.onPlushPosition?.((plush[0] * .5 + .5) * canvas.clientWidth, (.5 - plush[1] * .5) * canvas.clientHeight)
           const projected = project(LAPTOP, viewProjection)
           options.onLaptopPosition?.((projected[0] * .5 + .5) * canvas.clientWidth, (.5 - projected[1] * .5) * canvas.clientHeight)
         } else if (!transition) positionLibrary()
-        if (firstFrame) {
+        if (firstFrame && lightingSettled) {
           firstFrame = false
           options.onReady()
         }
         if (completed) options.onLaptop()
-        if (transition) requestDraw()
+        if (transition || lightingTransition || now - squishStart < 1400) requestDraw()
       } catch {
         dispose()
         options.onError()
@@ -624,11 +794,38 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       canvas.removeEventListener('webglcontextlost', contextLost)
       document.removeEventListener('visibilitychange', visibilityChanged)
     })
+    const abort = new AbortController()
+    const lightingTimeout = window.setTimeout(() => {
+      if (!disposed && !lightingSettled) { lightingSettled = true; requestDraw() }
+    }, 8000)
+    resources.push(() => { abort.abort(); window.clearTimeout(lightingTimeout) })
+    async function loadLighting(url: string, target: WebGLTexture) {
+      const response = await fetch(url, { signal: abort.signal })
+      if (!response.ok) throw new Error('Unable to load room illumination')
+      const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
+      if (disposed) { bitmap.close(); return }
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, target)
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      bitmap.close()
+    }
+    void Promise.all([loadLighting(dayLightingUrl, dayLighting), loadLighting(nightLightingUrl, nightLighting)])
+      .then(() => { if (!disposed) { window.clearTimeout(lightingTimeout); bakedReady = roomLighting.vertices === visibleVertexCount ? 1 : 0; lightingSettled = true; requestDraw() } })
+      .catch(() => { window.clearTimeout(lightingTimeout); if (!disposed) { lightingSettled = true; requestDraw() } })
     requestDraw()
     return {
       approachLaptop,
+      squish() { squishStart = performance.now(); requestDraw() },
       leaveLaptop,
-      setLighting(mode) { lighting = mode; requestDraw() },
+      setLighting(mode) {
+        if (lighting === mode || disposed) return
+        lighting = mode
+        lightingTransition = { from: nightBlend, to: mode === 'night' ? 1 : 0, start: performance.now() }
+        requestDraw()
+      },
       dispose,
     }
   } catch (error) {

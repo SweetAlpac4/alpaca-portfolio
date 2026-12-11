@@ -54,7 +54,7 @@ export function DeepDarkGame({ entry, onClose, onTravel }: {
 
   useEffect(() => {
     const el = dialog.current!
-    el.showModal()
+    el.closest('.personal-room__game') ? el.show() : el.showModal()
     return () => el.close()
   }, [])
 

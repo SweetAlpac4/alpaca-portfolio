@@ -4,8 +4,8 @@ type TexturePattern = (x: number, y: number, base: Color) => number[]
 type BoxOptions = { emissive?: number; singleTile?: boolean; shadowOnly?: boolean }
 
 // Front face of the display in world coordinates, shared with the desk camera.
-export const LAPTOP_SCREEN = { x: 1.35, y: 2.32, z: -2.35, width: 1.60, height: .95 }
-export const LAPTOP_BASE = { x: 1.35, y: 1.71, z: -2.0, width: 1.83, height: .12, depth: 1.03 }
+export const LAPTOP_SCREEN = { x: 1.35, y: 2.17, z: -2.35, width: 1.28, height: .76 }
+export const LAPTOP_BASE = { x: 1.35, y: 1.685, z: -2.0, width: 1.43, height: .05, depth: .82 }
 
 /** Original pixel materials and voxel furniture for the portfolio room. */
 export function createRoomGeometry() {
@@ -15,7 +15,7 @@ export function createRoomGeometry() {
     return seed / 4294967296
   }
   const atlas = document.createElement('canvas')
-  atlas.width = atlas.height = 128
+  atlas.width = atlas.height = 512
   const context = atlas.getContext('2d')
   if (!context) throw new Error('Room texture canvas is unavailable')
   const materials: Record<string, number> = {}
@@ -23,12 +23,12 @@ export function createRoomGeometry() {
   function texture(name: string, base: Color, pattern?: TexturePattern) {
     const index = Object.keys(materials).length
     materials[name] = index
-    const originX = index % 8 * 16
-    const originY = Math.floor(index / 8) * 16
-    for (let y = 0; y < 16; y++) {
-      for (let x = 0; x < 16; x++) {
-        const color = pattern ? pattern(x, y, base) : base
-        const noise = (random() - .5) * 17
+    const originX = index % 8 * 64
+    const originY = Math.floor(index / 8) * 64
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        const color = pattern ? pattern(x / 4, y / 4, base) : base
+        const noise = (random() - .5) * 1.3
         const channels = color.map(channel => Math.max(0, Math.min(255, Math.round(channel + noise))))
         context!.fillStyle = `rgb(${channels.join(',')})`
         context!.fillRect(originX + x, originY + y, 1, 1)
@@ -37,26 +37,19 @@ export function createRoomGeometry() {
   }
 
   const wood: TexturePattern = (x, y, base) => {
-    const seam = y % 8 === 0 || (x + (y < 8 ? 0 : 7)) % 16 === 0
-    const grain = y % 3 === 1 && x % 7 < 5 ? 13 : 0
-    return base.map(channel => channel + (seam ? -36 : grain) + Math.sin(y * 2 + x * .2) * 6)
+    const grain = Math.sin(y * 5.5 + Math.sin(x * .35) * .6) * 1.8 + Math.sin(y * 15 + x * .12) * .8
+    return base.map(channel => channel + grain)
   }
-  const stone: TexturePattern = (x, y, base) => {
-    const seam = y % 8 === 0 || (x + Math.floor(y / 8) * 7) % 16 === 0
-    return base.map(channel => channel + (seam ? -31 : Math.floor(x / 5) * 4))
-  }
+  const stone: TexturePattern = (x, y, base) => base.map(c => c + Math.sin(x * .6 + y * .8) * .7)
 
-  texture('oak', [159, 111, 65], wood)
-  texture('timber', [84, 50, 30], wood)
-  texture('plaster', [162, 167, 139], (x, y, base) => base.map(c => c - (x === 0 || y === 0 ? 13 : 0)))
-  texture('trim', [116, 76, 40], wood)
-  texture('stone', [105, 110, 103], stone)
-  texture('wool', [234, 227, 203])
-  texture('blanket', [49, 102, 89], (x, y, base) => base.map(c => c + (x % 4 === 0 || y % 4 === 0 ? 10 : 0)))
-  texture('rug', [132, 56, 38], (x, y, base) => {
-    if (x === 1 || x === 14 || y === 1 || y === 14) return [203, 151, 80]
-    return x % 4 === 0 && y % 4 === 0 ? [175, 107, 51] : base
-  })
+  texture('oak', [155, 130, 95], wood)
+  texture('timber', [94, 77, 58], wood)
+  texture('plaster', [210, 207, 183])
+  texture('trim', [125, 112, 87], wood)
+  texture('stone', [106, 111, 101], stone)
+  texture('wool', [230, 225, 207])
+  texture('blanket', [98, 117, 103])
+  texture('rug', [171, 173, 148])
   texture('black', [27, 32, 34])
   // Tile 9 is the laptop display, whose emission is controlled by the renderer.
   texture('screen', [22, 36, 38], (x, y, base) => {
@@ -65,7 +58,7 @@ export function createRoomGeometry() {
     return base
   })
   texture('metal', [99, 111, 111])
-  texture('leaf', [61, 107, 53], (x, y, base) => base.map(c => c + ((x * 3 + y * 7) % 5 < 2 ? 18 : -11)))
+  texture('leaf', [83, 122, 63], (x, y, base) => base.map(c => c + Math.sin(x * 2 + y * 3) * 3))
   texture('terracotta', [157, 76, 43], (_x, y, base) => base.map(c => c + (y < 2 ? 25 : 0)))
   texture('bookRed', [147, 65, 46])
   texture('bookBlue', [52, 104, 122])
@@ -83,8 +76,35 @@ export function createRoomGeometry() {
     return base
   })
   texture('gold', [193, 139, 60])
-  texture('bark', [87, 62, 38], (x, y, base) => base.map(c => c - (x % 4 === 0 ? 21 : 0) + (y % 3) * 3))
+  texture('bark', [105, 99, 81], wood)
 
+  texture('plushCream', [239, 228, 198])
+  texture('plushFace', [239, 228, 198])
+  texture('plushGreen', [67, 158, 65])
+  texture('plushFlower', [244, 198, 48])
+  texture('plushPink', [224, 202, 170])
+  texture('plushEye', [62, 31, 51])
+  texture('plushNose', [26, 25, 23])
+  texture('plushRed', [163, 48, 35])
+  texture('plushFur', [67, 158, 65])
+  for (let i = 0; i < 5; i++) texture(`plank${i}`, [151 + i * 3, 126 + i * 3, 94 + i * 2], wood)
+
+  // A second, non-overlapping UV set stores offline Cycles illumination.
+  const lightUvs: number[] = []
+  const lightmapSize = 2048
+  const shelves: { x: number; y: number; height: number }[] = []
+  function island(width: number, height: number) {
+    const w = Math.max(4, Math.ceil(width * 32)), h = Math.max(4, Math.ceil(height * 32))
+    let shelf = shelves.filter(row => row.height >= h && row.x + w + 3 <= lightmapSize).sort((a, b) => a.height - b.height)[0]
+    if (!shelf) {
+      const y = shelves.length ? shelves[shelves.length - 1].y + shelves[shelves.length - 1].height + 6 : 3
+      shelf = { x: 3, y, height: h }; shelves.push(shelf)
+    }
+    const x = shelf.x, y = shelf.y
+    shelf.x += w + 6
+    if (y + h + 3 > lightmapSize) throw new Error('Room lightmap atlas is full')
+    return (u: number, v: number) => [(x + u * (w - 1) + .5) / lightmapSize, (y + v * (h - 1) + .5) / lightmapSize]
+  }
   const vertices: number[] = []
   const roof: number[] = []
   function box(x: number, y: number, z: number, width: number, height: number, depth: number, material: string, options: BoxOptions = {}) {
@@ -104,38 +124,74 @@ export function createRoomGeometry() {
     ]
     const destination = options.shadowOnly ? roof : vertices
     for (const face of faces) {
+      const lightUv = options.shadowOnly ? null : island(face.width, face.height)
       const u = options.singleTile ? 1 : face.width
       const v = options.singleTile ? 1 : face.height
       const coordinates = face.normal[1] === 0
         ? [[0, v], [0, 0], [u, 0], [u, v]]
         : [[0, v], [u, v], [u, 0], [0, 0]]
-      for (const index of [0, 1, 2, 0, 2, 3]) {
-        const point = face.points[index]
-        const floorOcclusion = .62 + .38 * Math.min(1, Math.max(0, point[1]) / .8)
-        const wallOcclusion = .82 + .18 * Math.min(1, Math.min(point[0] + 4.1, point[2] + 3.6) / .7)
-        destination.push(...point, ...face.normal, ...coordinates[index], materials[material], floorOcclusion * wallOcclusion, options.emissive ?? 0)
+      const radius = options.singleTile || options.shadowOnly ? 0 : Math.min(.035, width * .12, height * .18, depth * .12)
+      function vertex(a: number, b: number) {
+        const point = face.points[0].map((c, axis) => c + (face.points[1][axis] - c) * a + (face.points[3][axis] - c) * b) as Point
+        let normal = face.normal
+        if (radius > 0) {
+          const inner = point.map((c, axis) => Math.max([left,bottom,back][axis] + radius, Math.min([right,top,front][axis] - radius, c)))
+          const delta = point.map((c, axis) => c - inner[axis])
+          const length = Math.hypot(...delta)
+          normal = delta.map(c => c / length) as Point
+          point.forEach((_, axis) => { point[axis] = inner[axis] + normal[axis] * radius })
+        }
+        const uv = coordinates[0].map((c, axis) => c + (coordinates[1][axis] - c) * a + (coordinates[3][axis] - c) * b)
+        const floorOcclusion = .84 + .16 * Math.min(1, Math.max(0, point[1]) / .8)
+        const wallOcclusion = .9 + .1 * Math.min(1, Math.min(point[0] + 4.1, point[2] + 3.6) / .7)
+        destination.push(...point, ...normal, ...uv, materials[material], floorOcclusion * wallOcclusion, options.emissive ?? 0)
+        if (lightUv) lightUvs.push(...lightUv(b, a))
       }
+      // Keep broad faces flat; tessellate only a narrow rounded rim.
+      const edgeA = Math.hypot(...face.points[1].map((c, axis) => c - face.points[0][axis]))
+      const edgeB = Math.hypot(...face.points[3].map((c, axis) => c - face.points[0][axis]))
+      const steps = (edge: number) => radius ? [0, radius * .293 / edge, radius / edge, 1 - radius / edge, 1 - radius * .293 / edge, 1] : [0, 1]
+      const aa = steps(edgeA), bb = steps(edgeB)
+      for (let i = 0; i < aa.length - 1; i++) for (let j = 0; j < bb.length - 1; j++) {
+        for (const [a, b] of [[i,j], [i+1,j], [i+1,j+1], [i,j], [i+1,j+1], [i,j+1]]) vertex(aa[a], bb[b])
+      }
+    }
+  }
+
+  // Smooth ellipsoids give the sewn plush rounded contours within the voxel room.
+  function soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, material: string) {
+    const lightUv = island(Math.PI * (rx + rz), Math.PI * ry)
+    const point = (latitude: number, longitude: number) => {
+      const a = latitude / 16 * Math.PI, b = longitude / 24 * Math.PI * 2
+      const nx = Math.sin(a) * Math.cos(b), ny = Math.cos(a), nz = Math.sin(a) * Math.sin(b)
+      const normal = [nx / rx, ny / ry, nz / rz]
+      const length = Math.hypot(...normal)
+      return [x + nx * rx, y + ny * ry, z + nz * rz, ...normal.map(v => v / length), .5, .5, materials[material], 1, 0]
+    }
+    for (let a = 0; a < 16; a++) for (let b = 0; b < 24; b++) {
+      for (const [i, j] of [[a,b], [a+1,b], [a+1,b+1], [a,b], [a+1,b+1], [a,b+1]]) { vertices.push(...point(i, j)); lightUvs.push(...lightUv(j / 24, i / 16)) }
     }
   }
 
   // Thick floor slab and staggered plank boards keep the silhouette blocky.
   box(0, -.25, 0, 8.4, .45, 7.4, 'stone')
-  for (let row = 0; row < 14; row++) {
-    for (let column = 0; column < 8; column++) {
-      box(-3.5 + column, .012, -3.25 + row * .5, .986, .10, .486, 'oak')
+  for (let row = 0; row < 18; row++) {
+    const stagger = row % 3 * .53
+    for (let column = -1; column < 6; column++) {
+      const left = Math.max(-4, -4 + column * 1.6 + stagger)
+      const right = Math.min(4, -4 + (column + 1) * 1.6 + stagger)
+      if (right > left) box((left + right) / 2, .012, -3.3 + row * .39, right - left - .012, .10, .378, `plank${(row + column + 5) % 5}`)
     }
   }
   box(0, .025, 3.5, 8.3, .15, .16, 'timber')
   box(4, .025, 0, .16, .15, 7.1, 'timber')
-  for (let x = -3.5; x < 4; x++) {
-    for (let y = .5; y < 4; y++) box(x, y, -3.5, .99, .99, .22, y < 1 ? 'stone' : 'plaster')
-  }
+  box(0, 2, -3.5, 8.2, 4.05, .22, 'plaster')
   box(0, 4.1, -3.5, 8.4, .26, .35, 'timber')
   box(0, 1.04, -3.34, 8, .13, .15, 'trim')
-  for (const x of [-3.95, -.25, 3.95]) box(x, 2.05, -3.31, .22, 4.1, .25, 'bark')
+  for (const x of [-3.95, 3.95]) box(x, 2.05, -3.31, .16, 4.1, .19, 'trim')
 
   // An actual opening admits the directional light and its window-frame shadows.
-  box(-4, .75, 0, .24, 1.5, 7.1, 'stone')
+  box(-4, .75, 0, .24, 1.5, 7.1, 'plaster')
   box(-4, 3.85, 0, .24, .7, 7.1, 'plaster')
   box(-4, 2.5, -2.5, .24, 2, 2, 'plaster')
   box(-4, 2.5, 2.5, .24, 2, 2, 'plaster')
@@ -193,12 +249,12 @@ export function createRoomGeometry() {
   }
   const base = LAPTOP_BASE
   box(base.x, base.y, base.z, base.width, base.height, base.depth, 'metal')
-  box(1.35, 1.78, -2.16, 1.57, .024, .49, 'keyboard', { singleTile: true })
-  box(1.35, 1.78, -1.74, .49, .025, .24, 'black')
+  box(1.35, 1.716, -2.12, 1.23, .024, .49, 'keyboard', { singleTile: true })
+  box(1.35, 1.716, -1.76, .40, .025, .24, 'black')
   const screen = LAPTOP_SCREEN
-  box(screen.x, screen.y, screen.z - .08, screen.width + .22, screen.height + .17, .14, 'black')
+  box(screen.x, screen.y, screen.z - .035, screen.width + .10, screen.height + .09, .06, 'black')
   box(screen.x, screen.y, screen.z - .005, screen.width, screen.height, .01, 'screen', { emissive: -1, singleTile: true })
-  box(2.18, 1.78, -1.97, .045, .02, .045, 'lantern', { emissive: .5 })
+  box(2.0, 1.716, -1.97, .045, .02, .045, 'lantern', { emissive: .5 })
   box(.23, 1.75, -2.5, .35, .18, .48, 'bookBlue')
   box(.23, 1.85, -2.5, .29, .025, .43, 'paper')
   box(2.55, 1.8, -1.97, .23, .28, .23, 'wool')
@@ -247,10 +303,82 @@ export function createRoomGeometry() {
   box(2.15, 3.84, -2.84, .12, .07, .075, 'paper')
   box(1.94, 3.64, -3.10, .28, .055, .40, 'blanket')
 
-  // A woven rug, low table and a leafy plant anchor the foreground.
-  for (let x = 0; x < 4; x++) {
-    for (let z = 0; z < 3; z++) box(-1.5 + x, .09, .35 + z, .99, .05, .99, 'rug')
+  // Mayreel plush from the owner's photograph: one pear-shaped green body,
+  // inset cream face, short ears, embroidered eyes and flattened felt flowers.
+  const px = -2.18, py = 1.80, pz = -1.25, yaw = .48
+  const rotate = (x: number, y: number, z: number): Point => [px + x * Math.cos(yaw) + z * Math.sin(yaw), py + y, pz - x * Math.sin(yaw) + z * Math.cos(yaw)]
+  const bodyPoint = (a: number, b: number) => {
+    const nx = Math.sin(a) * Math.cos(b), ny = Math.cos(a), nz = Math.sin(a) * Math.sin(b)
+    const fullness = 1.0 - ny * .10
+    const normal = [nx / .65, ny / .70, nz / .52]
+    const length = Math.hypot(...normal)
+    const n = normal.map(c => c / length)
+    const point = rotate(nx * .65 * fullness, ny * .70, nz * .52 * fullness)
+    const rotatedNormal = [n[0] * Math.cos(yaw) + n[2] * Math.sin(yaw), n[1], -n[0] * Math.sin(yaw) + n[2] * Math.cos(yaw)]
+    return { point, normal: rotatedNormal, nx, ny, nz }
   }
+  const bodyLightUv = island(Math.PI * 1.3, Math.PI * .70)
+  function plushVertex(a: number, b: number) {
+    const p = bodyPoint(a, b)
+    vertices.push(...p.point, ...p.normal, p.nx, p.ny, materials.plushGreen, 1, 0)
+    lightUvs.push(...bodyLightUv(b / (Math.PI * 2), a / Math.PI))
+  }
+  for (let a = 0; a < 48; a++) for (let b = 0; b < 72; b++) {
+    for (const [i,j] of [[a,b],[a+1,b],[a+1,b+1],[a,b],[a+1,b+1],[a,b+1]]) plushVertex(i / 48 * Math.PI, j / 72 * Math.PI * 2)
+  }
+  function part(x: number, y: number, z: number, rx: number, ry: number, rz: number, material: string) {
+    const start = vertices.length
+    soft(0, 0, 0, rx, ry, rz, material)
+    for (let i = start; i < vertices.length; i += 11) {
+      const p = rotate(vertices[i] + x, vertices[i+1] + y, vertices[i+2] + z)
+      const nx = vertices[i+3], nz = vertices[i+5]
+      vertices[i] = p[0]; vertices[i+1] = p[1]; vertices[i+2] = p[2]
+      vertices[i+3] = nx * Math.cos(yaw) + nz * Math.sin(yaw)
+      vertices[i+5] = -nx * Math.sin(yaw) + nz * Math.cos(yaw)
+    }
+  }
+  // Short, tapered fleece tufts affect the silhouette as well as the shading.
+  // Deterministic placement keeps the model stable between room visits.
+  for (let i = 0; i < 8500; i++) {
+    const ny = 1 - 2 * (i + .5) / 8500
+    const p = bodyPoint(Math.acos(ny), i * 2.399963)
+    const faceY = (p.ny - .32) / .37
+    const faceEdge = Math.pow(p.nx / .62, 2) + faceY * faceY
+    if (p.nz > .45 && faceEdge < 1.08) continue
+    const n = p.normal
+    const tangent: Point = [n[2], 0, -n[0]]
+    const len = Math.hypot(...tangent) || 1
+    const width = .0035 + random() * .002
+    const height = .008 + random() * .012
+    for (const side of [-1, 1, 0]) {
+      const point = p.point.map((c, axis) => c + (side ? tangent[axis] / len * width * side : n[axis] * height))
+      vertices.push(...point, ...n, p.nx, p.ny, materials.plushFur, .88 + random() * .12, 0)
+      lightUvs.push(...bodyLightUv((i * 2.399963 % (Math.PI * 2)) / (Math.PI * 2), Math.acos(ny) / Math.PI))
+    }
+  }
+  // Small ears and feet emerge from the single stuffed body.
+  for (const dx of [-.29, .29]) {
+    part(dx, .69, -.015, .115, .24, .075, 'plushCream')
+    part(dx, .70, .052, .063, .15, .015, 'plushPink')
+    part(dx * .86, -.65, .12, .10, .09, .115, 'plushCream')
+  }
+  function flower(x: number, y: number, z: number, size: number) {
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5
+      part(x + Math.cos(a) * size * .58, y + Math.sin(a) * size * .58, z, size * .43, size * .43, .018, 'plushFlower')
+    }
+    part(x, y, z + .022, size * .27, size * .27, .018, 'gold')
+  }
+  flower(-.45, .49, .24, .17)
+  flower(.48, .43, .25, .17)
+  part(.43, .57, .20, .12, .075, .04, 'plushRed')
+  flower(-.50, -.34, .29, .09)
+  flower(.50, -.34, .29, .09)
+  flower(0, -.57, .31, .095)
+
+  // One woven rug with a quiet border, instead of repeated high-contrast tiles.
+  box(0, .085, 1.35, 4.1, .055, 3.05, 'wool')
+  box(0, .116, 1.35, 3.87, .015, 2.82, 'rug')
   box(-.8, .62, 1.85, 1.38, .16, .94, 'oak')
   for (const x of [-1.35, -.25]) {
     for (const z of [1.48, 2.22]) box(x, .32, z, .17, .6, .17, 'timber')
@@ -275,6 +403,8 @@ export function createRoomGeometry() {
   return {
     vertices: new Float32Array([...vertices, ...roof]),
     visibleVertexCount: vertices.length / 11,
+    lightUvs: new Float32Array(lightUvs),
+    lightmapSize,
     atlas,
   }
 }

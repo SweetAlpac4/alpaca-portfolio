@@ -141,9 +141,9 @@ docs/screenshots/   # gameplay and Achievement Book screenshots
 
 ## Minigames
 
-![Alpi’s voxel room at sunset, with the laptop on the desk beside the window](docs/screenshots/personal-room.webp)
+![Nabil’s voxel room at sunset, with the laptop on the desk beside the window](docs/screenshots/personal-room.webp)
 
-Select **Minigames** at the top of the portfolio, or press `M`, to enter Alpi’s voxel room. Drag to look around, scroll or pinch to zoom, and switch between sunset and night. Tap the laptop or choose **Open laptop** to sit at the desk. Pick one of the six games on its screen, then use the play button in that world. The laptop library also works on devices without WebGL 2.
+Select the **room door icon** at the top of the portfolio, or press `M`, to enter Nabil’s voxel room. Drag to look around, scroll or pinch to zoom, and switch between sunset and night. Tap the laptop to sit at the desk; it is also reachable with Tab and Enter. Pick one of the six games to play directly inside the laptop screen. The laptop library also works on devices without WebGL 2.
 
 You can reopen the room from a game world to choose another destination. `Esc` steps back from the laptop to the room, closes the room, or exits an open game. **Back to portfolio** returns you to the section you left. The hotbar, arrow keys, and `1`–`6` move between portfolio sections. See the [personal room handoff](docs/personal-room/README.md) for implementation and verification details.
 
@@ -348,3 +348,31 @@ npm run test:security # security configuration checks
 npm run test:media # bitmap cleanup on success and failures
 npm run test:assets # asset progress, errors, and cancelled loading
 ```
+
+
+## Personal room — session handoff (11 December 2026)
+
+Owner brief and implementation tracker. Keep this section updated in future sessions; do not require the owner to repeat the brief. Existing room design is approved overall; preserve it.
+
+| Requested | Implemented in code | Remaining verification / refinement |
+| --- | --- | --- |
+| Name **Nabil's room**, never Alpi's room | EN/ID title and entry hints updated | Check both languages visually |
+| Smaller, slim laptop | Narrower base/display, thinner base and bezel, adjusted keyboard | Lighting regenerated at 96 samples, denoised and packed; room asset test passes. Check camera alignment |
+| Soft colorful sunset: cream, peach, lavender, orange | Pastel sky gradient and soft warm/lavender room tint | Owner visual review; preserve existing night palette |
+| Window matches outside | Sunset window shares backdrop sky function; lavender hills | Check both modes at multiple orbit angles |
+| Mayrell can be pinched/squished | Accessible model-positioned button triggers elastic 3D shader squash/rebound | Currently click/tap, not continuous hold/drag kneading; improve if needed |
+| Sun/moon icon controls below Leave room | Icon-only controls with accessible labels | Check narrow screens |
+| Door exit icon for Leave room | Door outline with outward arrow added | Check visual alignment |
+| Isometric loading animation | CSS 3D cuboid mountain and block llama climbing low to high, looping; reduced-motion support | **NOT FINAL: owner says current loader still looks bad. Defer visual redesign per owner instruction; do not mark complete.** |
+| Games stay inside laptop | All six game components render within screen; game-to-game links stay there; native dialogs use nonmodal display when embedded | Verify all six games, keyboard focus/Escape, scrolling and mobile sizing in browser |
+
+**Latest loader clarification:** owner supplied a reference of an isometric mountain made of stacked square columns. Use Minecraft-like mountain blocks and a boxy **3D llama**, not a flat 2D alpaca. Llama climbs from lower rocks to higher rocks. This supersedes the initial minimal three-stone interpretation. Reference saved permanently: [Minecraft mountain loader reference](docs/personal-room/loader-reference.png).
+
+**Validation:** initial implementation passed production build and all 31 game-logic tests. Room asset test correctly flagged stale baked lighting after laptop geometry edits. Full 96-sample day/night lighting rebuild, denoising, packing and room asset test completed successfully. Latest 3D loader production build passed; browser smoke test opened the room without initial page errors, but the Mayrell click check timed out under software WebGL; full interaction checks remain pending. No deployment performed.
+
+**Next-session starting points:** `src/components/PersonalRoom.tsx`, `PersonalRoom.css`, `RoomLoader.tsx`, `src/lib/personalRoom.ts`, `roomGeometry.ts`, and `scripts/room/README.md`. Preserve other pre-existing workspace changes. Do not report visual acceptance or completed browser tests without actually checking them.
+
+
+**Latest steering:** retain each game's pre-play scene and entrance animations (fishing animation, Deep Dark/Warden, etc.) inside the laptop. Scale the entire game to fit; the laptop must not scroll. Implemented `GameWorld` pre-play stage plus `LaptopViewport` scaling around the game. Production build passes; all-six-game/mobile/no-scroll verification remains required. Loader polish is explicitly deferred by the owner; continue other work first.
+
+**Browser verification update:** desktop 1440×900, reduced-motion setting: room → laptop → fishing preview → playable fishing passed with no page errors. Screenshot confirmed game contained inside laptop frame. Full animated entrances, other games and mobile remain to verify. User requests meaningful commits and GitHub pushes for completed fixes; do not count deferred loader as visually approved.

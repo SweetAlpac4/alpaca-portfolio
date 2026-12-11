@@ -37,16 +37,15 @@ function DestinationIcon({ id }: { id: GameWorldId }) {
   return <PixelIcon name="scale" />
 }
 
-function MapGlyph() {
-  return <span className="map-glyph" aria-hidden="true"><i /><i /><i /></span>
+function RoomGlyph() {
+  return <span className="room-glyph" aria-hidden="true"><i /><i /><i /></span>
 }
 
 export function MapButton({ onClick, buttonRef }: { onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
   const { t } = useLang()
   return (
-    <button ref={buttonRef} type="button" className="mc-btn game-map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M" onClick={onClick}>
-      <MapGlyph />
-      {t('minigames')}
+    <button ref={buttonRef} type="button" className="mc-btn game-map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M" aria-label={t('room_title')} title={`${t('room_title')} (M)`} onClick={onClick}>
+      <RoomGlyph />
     </button>
   )
 }
