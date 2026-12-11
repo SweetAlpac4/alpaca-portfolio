@@ -358,6 +358,8 @@ npm run test:assets # asset progress, errors, and cancelled loading
 
 **Daytime correction:** removed the decorative sun and mountain landscape from the window. The window now shows the same sky as the outside backdrop in both modes. Keep the existing daytime sky; do not add an outdoor sun or golden-hour clouds.
 
+**Approved diorama (12 December):** the owner approved the grassy terrain base for `main` before requesting a larger landscape with Minecraft-style mountains. The separate outdoor mesh adds grass, soil, stone, flowers, and small rocks while preserving room lightmaps. Overview framing includes the whole base. Build, room asset checks, and browser checks passed for desktop, portrait/landscape, orbit, lighting, and laptop access. Pre-diorama checkpoint: `d6b1524`.
+
 **Room entry and chair refinement:** retain the original pixel door with cleaner proportions. The entry shares the advancement book's square black border, translucent dark background, inset highlights, and hover styling; the owner chose square corners instead of rounded corners or a library home icon. A localized daylight fill lifts only the darkest wood shadows around the chair base, preserving the baked geometry and night lighting.
 
 **Latest night sky update:** a more visible diagonal Milky Way now crosses the backdrop, with layered star clouds, a winding dust lane, and denser stars along the band. Uses the existing world-space sky shader and lighting transition; sunset skips the galaxy calculations. Production build, room asset checks, and Chromium desktop/mobile checks (orbit, lighting toggle, reduced motion, laptop access) passed. Owner visual review remains open.

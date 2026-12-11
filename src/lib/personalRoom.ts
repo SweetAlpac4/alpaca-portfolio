@@ -2,6 +2,7 @@ import roomLighting from '../assets/room/manifest.json'
 import dayLightingUrl from '../assets/room/day.png'
 import nightLightingUrl from '../assets/room/night.png'
 import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
+import { createRoomTerrain } from './roomTerrain'
 
 export type RoomLighting = 'sunset' | 'night'
 export type RoomRenderer = {
@@ -379,8 +380,8 @@ void main() {
   if (depth >= 1.0) {
     original = sky(uv, direction);
     if (direction.y < -.001) {
-      vec3 ground = eye + direction * ((-.52-eye.y) / direction.y);
-      vec2 outside = max(abs(ground.xz-vec2(.25,.2))-vec2(4.15,3.65),vec2(0.0));
+      vec3 ground = eye + direction * ((-1.82-eye.y) / direction.y);
+      vec2 outside = max(abs(ground.xz)-vec2(5.3,4.65),vec2(0.0));
       float shadow = exp(-dot(outside,outside)*1.5);
       original *= 1.0-shadow*mix(.18,.12,night);
     }
@@ -494,6 +495,12 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
     const { vertices, visibleVertexCount, lightUvs, atlas: materialAtlas } = createRoomGeometry()
     const mesh = uploadMesh(vertices, lightUvs)
+    const terrain = createRoomTerrain()
+    const terrainMesh = uploadMesh(terrain.vertices, new Float32Array(0))
+    const terrainAtlas = texture()
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, terrain.atlas)
     const atlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -515,6 +522,8 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     matrix(shadowProgram, 'viewProjection', lightProjection)
     gl.bindVertexArray(mesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
+    gl.bindVertexArray(terrainMesh.vao)
+    gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
 
     const dayLighting = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]))
@@ -538,7 +547,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     let height = 0
     let azimuth = .64
     let elevation = .53
-    let radius = 15
+    let radius = 18
     let lighting: RoomLighting = 'sunset'
     let nightBlend = 0
     let lightingTransition: { from: number; to: number; start: number } | null = null
@@ -555,7 +564,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     function orbitCamera(): Camera {
       const aspect = Math.max(.3, canvas.clientWidth / Math.max(1, canvas.clientHeight))
       const distance = radius * Math.max(1, 1.04 / aspect)
-      const target: Vector3 = [0, 1.3, -.1]
+      const target: Vector3 = [0, .5, -.1]
       return {
         eye: [distance * Math.sin(azimuth) * Math.cos(elevation), target[1] + distance * Math.sin(elevation), distance * Math.cos(azimuth) * Math.cos(elevation)],
         target,
@@ -660,6 +669,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         bindTexture(sceneProgram, 'shadowMap', shadowTexture, 1)
         gl.bindVertexArray(mesh.vao)
         gl.drawArrays(gl.TRIANGLES, 0, visibleVertexCount)
+        scalar(sceneProgram, 'bakedReady', 0)
+        bindTexture(sceneProgram, 'atlas', terrainAtlas, 0)
+        gl.bindVertexArray(terrainMesh.vao)
+        gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
 
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampleBuffer)
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneBuffer)

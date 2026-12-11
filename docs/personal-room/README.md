@@ -14,6 +14,8 @@ The lighting rebuild takes its workflow cue from [Sooah’s Room Folio](https://
 
 ## Implementation
 
+Approved diorama (12 December 2026): `roomTerrain.ts` adds a separate grass, soil, and stone base with a stepped outline, small rocks, and flowers. It uses a small procedural material atlas and the renderer's live lighting and shadow map; the room geometry and baked illumination stay unchanged. The overview camera frames the deeper base. Desktop, portrait, landscape, orbit, lighting toggles, and laptop access were checked in Chromium. The pre-diorama checkpoint is `d6b1524` on `main`; the owner approved this diorama for `main` before expanding the landscape.
+
 The night sky now has a visible diagonal Milky Way with layered star clouds, a winding dark dust lane, and denser fine stars along the galactic plane. It shares world-space coordinates between the backdrop and window, stays fixed as the camera orbits, and fades in with the existing night transition. The procedural shader adds no image downloads and skips galaxy calculations in sunset mode. Verified in Chromium at 1440×900 and 390×844, including orbit, lighting toggles, reduced motion, and laptop access; production build and room asset checks passed.
 
 - [Room geometry](../../src/lib/roomGeometry.ts) defines the furniture, pixel materials, and physical dimensions of the laptop. The [WebGL 2 renderer](../../src/lib/personalRoom.ts) loads when the room opens. It draws the sunset and night skies, soft window shadows, warm lamps, and screen glow.
