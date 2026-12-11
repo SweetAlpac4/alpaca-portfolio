@@ -261,11 +261,11 @@ export function createRoomGeometry() {
   box(2.55, 1.946, -1.97, .16, .015, .16, 'soil')
   box(2.72, 1.8, -1.97, .09, .15, .10, 'wool')
 
-  // The chair is tucked aside to keep the first-person laptop path clear.
-  box(2.5, .8, -.55, .95, .17, .95, 'timber')
-  box(2.5, .92, -.55, .88, .13, .88, 'blanket')
-  box(2.5, 1.22, -.1, .95, .80, .15, 'blanket')
-  for (const x of [2.12, 2.88]) {
+  // Center the chair on the laptop; its back stays below the desk camera.
+  box(LAPTOP_BASE.x, .8, -.55, .95, .17, .95, 'timber')
+  box(LAPTOP_BASE.x, .92, -.55, .88, .13, .88, 'blanket')
+  box(LAPTOP_BASE.x, 1.22, -.1, .95, .80, .15, 'blanket')
+  for (const x of [LAPTOP_BASE.x - .38, LAPTOP_BASE.x + .38]) {
     for (const z of [-.92, -.18]) box(x, .40, z, .13, .8, .13, 'timber')
   }
 
