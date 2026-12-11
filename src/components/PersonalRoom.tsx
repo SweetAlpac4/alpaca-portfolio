@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SunIcon, MoonIcon, ExitIcon } from '@radix-ui/react-icons'
 import { useLang } from '../i18n'
 import type { RoomLighting, RoomRenderer } from '../lib/personalRoom'
 import { GameWorld, GameLibrary, type GameWorldId } from './GameWorlds'
@@ -42,20 +43,27 @@ export function PersonalRoom({ current, onClose }: Props) {
   useLayoutEffect(() => {
     const panel = dialog.current
     panel?.showModal()
+    panel?.focus({ preventScroll: true })
     return () => panel?.close()
   }, [])
 
   useEffect(() => {
     let disposed = false
+    const openedAt = performance.now()
+    let readyTimer: number | undefined
     const fail = () => {
       if (disposed) return
+      window.clearTimeout(readyTimer)
       setStatus('unavailable')
       setView(current => current === 'approaching' ? 'laptop' : current)
     }
     void import('../lib/personalRoom').then(({ createPersonalRoom }) => {
       if (disposed || !canvas.current) return
       renderer.current = createPersonalRoom(canvas.current, {
-        onReady: () => { if (!disposed) setStatus('ready') },
+        onReady: () => {
+          if (disposed) return
+          readyTimer = window.setTimeout(() => { if (!disposed) setStatus('ready') }, Math.max(0, 4500 - (performance.now() - openedAt)))
+        },
         onError: fail,
         onApproach: () => { if (!disposed) setView('approaching') },
         onLaptop: () => { if (!disposed) setView('laptop') },
@@ -80,6 +88,7 @@ export function PersonalRoom({ current, onClose }: Props) {
     }).catch(fail)
     return () => {
       disposed = true
+      window.clearTimeout(readyTimer)
       renderer.current?.dispose()
       renderer.current = null
     }
@@ -111,7 +120,7 @@ export function PersonalRoom({ current, onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialog} className="personal-room" aria-labelledby="personal-room-title"
+    <dialog ref={dialog} tabIndex={-1} className="personal-room" aria-labelledby="personal-room-title"
       data-view={view} data-status={status} data-lighting={lighting}
       onCancel={event => {
         event.preventDefault()
@@ -122,7 +131,7 @@ export function PersonalRoom({ current, onClose }: Props) {
       <canvas ref={canvas} className="personal-room__canvas" aria-hidden="true" />
       <header className="personal-room__header">
         <h2 id="personal-room-title">{t('room_title')}</h2>
-        <button type="button" className="mc-btn mc-btn--ghost personal-room__exit" aria-label={t('room_leave')} title={t('room_leave')} onClick={onClose}><span className="room-exit-icon" aria-hidden="true">→</span></button>
+        <button type="button" className="mc-btn mc-btn--ghost personal-room__exit" aria-label={t('room_leave')} title={t('room_leave')} onClick={onClose}><ExitIcon width={17} height={17} aria-hidden="true" /></button>
       </header>
 
       <button ref={plush} className="personal-room__plush" aria-label="Squish Mayrell" title="Squish Mayrell" hidden={view !== 'room' || status !== 'ready'} onClick={() => renderer.current?.squish()} />
@@ -165,7 +174,7 @@ export function PersonalRoom({ current, onClose }: Props) {
               aria-label={t(lighting === 'sunset' ? 'room_night' : 'room_sunset')}
               title={t(lighting === 'sunset' ? 'room_night' : 'room_sunset')}
               onClick={() => changeLighting(lighting === 'sunset' ? 'night' : 'sunset')}>
-              <span aria-hidden="true">{lighting === 'sunset' ? '☀' : '☾'}</span>
+              {lighting === 'sunset' ? <SunIcon width={19} height={19} aria-hidden="true" /> : <MoonIcon width={19} height={19} aria-hidden="true" />}
             </button>
           </div>
         )}

@@ -3,5 +3,5 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {RoomLoader} from '/src/components/RoomLoader.tsx';
 import '/src/components/PersonalRoom.css';
-createRoot(document.getElementById('root')).render(React.createElement(RoomLoader));
+createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode, null, React.createElement(RoomLoader)));
 </script></body></html>

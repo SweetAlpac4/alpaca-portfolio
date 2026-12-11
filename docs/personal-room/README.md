@@ -39,3 +39,10 @@ To check locally, run `npm run dev -- --host 127.0.0.1`, enter the portfolio, th
 Personal stories, hobbies, favorite songs, unique experiences, and the reason for liking alpacas are waiting for the owner’s material.
 
 The original design reference is the owner’s local `reference/voxel-room.html`. The feature checkpoint is [b7f814b](https://github.com/SweetAlpac4/alpaca-portfolio/commit/b7f814b).
+
+
+## Current loader source
+
+The owner supplied [alpaca-hop-loader-v6.html](../../reference/alpaca-hop-loader-v6.html). Its meadow and alpaca renderer is adapted into `src/lib/alpacaLoader.js`, with React mount/unmount cleanup in `RoomLoader.tsx`. Do not revert to the rejected CSS mountain drafts. Preview at `/scripts/room/loader-preview.html`; run `node scripts/room/check-loader.mjs` against the local Vite server to inspect the animation. The source HTML is preserved for comparison.
+
+Loader runs in `alpacaLoader.worker.js` using OffscreenCanvas when supported, with main-thread fallback. Minimum opening duration is 4.5 seconds by owner request. Static terrain stays uploaded; dynamic alpaca geometry updates separately. StrictMode cleanup deletes resources without forcibly losing a reused context. `check-controls.mjs` covers M entry, focus, 40px controls and the single mode toggle. Browser scripts accept `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium installation.

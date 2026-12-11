@@ -1,0 +1,30 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ['--enable-unsafe-swiftshader'] })
+try {
+ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+ await page.emulateMedia({ reducedMotion: 'reduce' })
+ const errors = []
+ page.on('pageerror', e => errors.push(e.message))
+ await page.goto('http://127.0.0.1:5175')
+ await page.waitForTimeout(2500)
+ await page.getByRole('button', {name:'Click to Play', exact:true}).click()
+ await page.waitForTimeout(1000)
+ const openedAt = Date.now()
+ await page.keyboard.press('m')
+ await page.locator('.personal-room[data-status="ready"]').waitFor({timeout:30000})
+ console.log('Opening duration (ms):', Date.now() - openedAt)
+
+ await page.screenshot({path:'/tmp/room-controls.png'})
+ console.log('Room status:', await page.locator('.personal-room').getAttribute('data-status'), 'Errors:', errors)
+ console.log('Initial focus:', await page.evaluate(()=>document.activeElement.className))
+ const toggle=page.locator('.personal-room__lighting button')
+ if(await toggle.count() !== 1) throw Error('Expected one lighting toggle')
+ await toggle.click()
+ if(await page.locator('.personal-room').getAttribute('data-lighting') !== 'night') throw Error('Night toggle failed')
+ await toggle.click()
+ if(await page.locator('.personal-room').getAttribute('data-lighting') !== 'sunset') throw Error('Sunset toggle failed')
+ console.log('Exit size:', await page.locator('.personal-room__exit').evaluate(e=>[e.offsetWidth,e.offsetHeight]))
+ await page.screenshot({path:'/tmp/room-controls.png'})
+ console.log('Errors:',errors)
+ if(errors.length) throw Error(errors.join('; '))
+} finally { await browser.close() }

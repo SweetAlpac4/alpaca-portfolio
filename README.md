@@ -352,6 +352,11 @@ npm run test:assets # asset progress, errors, and cancelled loading
 
 ## Personal room — session handoff (11 December 2026)
 
+**Latest implemented state:** owner's `reference/alpaca-hop-loader-v6.html` is now the source for the room loader, replacing the CSS cuboid draft. Runtime lives in `src/lib/alpacaLoader.js` and `RoomLoader.tsx`; original reference is retained unchanged. Preserves meadow geometry, alpaca, scarf, flowers, leg swing, four-step hop loop and palette. Adds a dedicated OffscreenCanvas worker (with main-thread fallback), React cleanup, hidden-tab pause and static reduced-motion rendering; fixes negative initial animation timestamps. The loading screen hides the unfinished room. Build and loader browser checks passed; final visual acceptance remains with the owner.
+
+**Latest control correction:** exit and light toggle are 40×40px, rounded; sun/moon and exit use centered official `@radix-ui/react-icons` SVGs; exit icon is 17px inside the unchanged rounded frame. Opening the room focuses the dialog itself instead of the exit button, while keyboard focus indicators remain available.
+
+
 Owner brief and implementation tracker. Keep this section updated in future sessions; do not require the owner to repeat the brief. Existing room design is approved overall; preserve it.
 
 | Requested | Implemented in code | Remaining verification / refinement |
@@ -396,3 +401,7 @@ Owner brief and implementation tracker. Keep this section updated in future sess
 **Room controls update:** remove visible Leave room text, retain accessible label/title; use a rounded icon-only exit button. Replace separate sun/moon buttons with one toggle showing the current mode and switching to the other on click.
 
 **Chair illumination completed:** regenerated, denoised and packed both lighting maps after chair alignment. Gold flower-center / laptop-resolution fix pushed as `c812619`. Preferred loader HTML still pending from owner; current animation is not approved.
+
+**Final loading behavior:** minimum 4.5 seconds per room opening, extended only when room assets need more time. Terrain/flowers upload once to the GPU; only animated geometry updates each frame. Worker rendering keeps room mesh construction from blocking loader animation. Changing motion preference or hiding the page cleans up/restarts safely. Fixed development black-screen regression by removing destructive WebGL context loss during StrictMode cleanup. Browser verified worker rendering, reduced motion and no page errors; room controls verified through M. Official Radix icons replace text/CSS-drawn controls.
+
+**No blank loader startup:** an inline image of the reference loader's first frame is visible immediately while WebGL/worker starts. Canvas stays hidden until its first rendered frame is committed, then replaces the image. Slow-start browser check delayed worker loading by one second and verified the alpaca remained visible. No permanent background rendering is needed. `capture-loader-poster.mjs` regenerates the poster from the reference renderer. Minimum 4.5-second loading duration and official Radix controls remain in place.
