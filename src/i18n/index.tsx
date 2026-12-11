@@ -18,6 +18,7 @@ const en = {
   nav_credits: 'Credits',
 
   map_open: 'Map',
+  minigames: 'Minigames',
   map_title: 'World Map',
   map_hint: 'Choose a destination. Your progress comes with you.',
   map_here: 'You are here',
@@ -366,6 +367,7 @@ const id: Record<keyof typeof en, string> = {
   nav_credits: 'Credits',
 
   map_open: 'Peta',
+  minigames: 'Minigame',
   map_title: 'Peta Dunia',
   map_hint: 'Pilih tujuanmu. Progresmu tetap tersimpan.',
   map_here: 'Kamu di sini',

@@ -46,7 +46,7 @@ export function MapButton({ onClick, buttonRef }: { onClick: () => void; buttonR
   return (
     <button ref={buttonRef} type="button" className="mc-btn game-map-toggle" aria-haspopup="dialog" aria-keyshortcuts="M" onClick={onClick}>
       <MapGlyph />
-      {t('map_open')}
+      {t('minigames')}
     </button>
   )
 }
