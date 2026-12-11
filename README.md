@@ -378,3 +378,5 @@ Owner brief and implementation tracker. Keep this section updated in future sess
 **Browser verification update:** desktop 1440×900, reduced-motion setting: room → laptop → fishing preview → playable fishing passed with no page errors. Screenshot confirmed game contained inside laptop frame. Full animated entrances, other games and mobile remain to verify. User requests meaningful commits and GitHub pushes for completed fixes; do not count deferred loader as visually approved.
 
 **Laptop fit correction:** owner rejected large empty margins around game scenes. Selected games now use the entire laptop display, with a compact overlaid Minigames button, no heading/footer padding, and a virtual game canvas that matches the display aspect ratio. Removed redundant world navigation from embedded scenes. Build passes. Initial room/game implementation pushed to `main` as `c814446`; push subsequent completed fixes as meaningful commits.
+
+**In-game navigation correction:** hide the overlaid top-right Minigames button once gameplay starts. Keep it on the pre-play scene; the game's own close button returns to the library during gameplay. Implemented for all laptop games.

@@ -135,7 +135,7 @@ export function PersonalRoom({ current, onClose }: Props) {
         <section className="personal-room__computer" data-game-open={!!game} aria-labelledby="room-games-title">
           <header className="personal-room__desktop-bar">
             <h3 ref={screen} id="room-games-title" tabIndex={-1}>{t('minigames')}</h3>
-            <button type="button" className="mc-btn mc-btn--ghost" onClick={game ? () => selectGame(null) : backToRoom}>← {game ? t('minigames') : t('room_back')}</button>
+            {!playing && <button type="button" className="mc-btn mc-btn--ghost" onClick={game ? () => selectGame(null) : backToRoom}>← {game ? t('minigames') : t('room_back')}</button>}
           </header>
           {game ? <LaptopViewport><div className="personal-room__game" key={game}>
             {!playing ? <GameWorld id={game} covered={false} mapOpen={false}
