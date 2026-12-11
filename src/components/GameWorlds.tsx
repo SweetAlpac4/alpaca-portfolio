@@ -51,48 +51,27 @@ export function MapButton({ onClick, buttonRef }: { onClick: () => void; buttonR
   )
 }
 
-export function GameMap({ current, onClose, onTravel }: {
+export function GameLibrary({ current, onTravel }: {
   current: GameWorldId | null
-  onClose: () => void
   onTravel: (id: GameWorldId) => void
 }) {
   const { t } = useLang()
-  const dialog = useRef<HTMLDialogElement>(null)
-
-  useLayoutEffect(() => {
-    const panel = dialog.current
-    panel?.showModal()
-    return () => panel?.close()
-  }, [])
 
   return (
-    <dialog
-      ref={dialog}
-      className="game-map"
-      aria-labelledby="game-map-title"
-      onCancel={event => { event.preventDefault(); onClose() }}
-      onClick={event => { if (event.target === event.currentTarget) onClose() }}
-    >
-      <div className="game-map__sheet">
-        <header className="game-map__head">
-          <MapGlyph />
-          <div className="game-map__heading"><h2 id="game-map-title">{t('map_title')}</h2><p>{t('map_hint')}</p></div>
-          <button type="button" className="mc-btn game-map__close" aria-label={t('close')} onClick={onClose}>×</button>
-        </header>
-        <ol className="game-map__trail">
-          <li className="game-map__landscape" aria-hidden="true"><WorldCanvas scene="atlas" /></li>
-          {DESTINATIONS.map(({ id, title, place }) => (
-            <li key={id} className="game-map__stop" data-destination={id}>
-              <button type="button" onClick={() => onTravel(id)} aria-current={current === id ? 'location' : undefined}>
-                <span className="game-map__pin"><DestinationIcon id={id} /></span>
-                <span className="game-map__label"><small>{current === id ? t('map_here') : t(place)}</small><strong>{t(title)}</strong></span>
-                <span className="game-map__arrow" aria-hidden="true">↗</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </dialog>
+    <ul className="room-games">
+      {DESTINATIONS.map(({ id, title, place }) => (
+        <li key={id}>
+          <button type="button" className="room-games__game" onClick={() => onTravel(id)}
+            aria-current={current === id ? 'location' : undefined}>
+            <span className="room-games__preview"><WorldCanvas scene={id} paused /></span>
+            <span className="room-games__label">
+              <DestinationIcon id={id} />
+              <span><strong>{t(title)}</strong><small>{current === id ? t('map_here') : t(place)}</small></span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 

@@ -14,7 +14,7 @@ import { useAchievements } from './components/AchievementProvider'
 import { FishingGame } from './components/FishingGame'
 import { useFishing } from './components/FishingProvider'
 import { useNether } from './components/NetherProvider'
-import { GameMap, GameWorld, MapButton, WorldTravel, type GameWorldId, type TravelEffect } from './components/GameWorlds'
+import { GameWorld, MapButton, WorldTravel, type GameWorldId, type TravelEffect } from './components/GameWorlds'
 import { NetherGame } from './components/NetherGame'
 import { EndFlightGame } from './components/EndFlightGame'
 import { DeepDarkGame } from './components/DeepDarkGame'
@@ -29,6 +29,7 @@ import { TheEnd } from './sections/TheEnd'
 import { Credits } from './sections/Credits'
 import { DiscoveryRegistration } from './components/AlpacaProtocol'
 import { canReadAfterword } from './lib/features'
+import { PersonalRoom } from './components/PersonalRoom'
 
 function fitBiome(content: HTMLElement, width: number, height: number) {
   const availableWidth = Math.min(1120, width * .92)
@@ -357,7 +358,7 @@ export function Portfolio() {
           onPlay={() => setGameOpen(true)}
         />
       )}
-      {mapOpen && <GameMap current={gameWorld} onClose={closeMap} onTravel={travelTo} />}
+      {mapOpen && <PersonalRoom current={gameWorld} onClose={closeMap} onTravel={travelTo} />}
 
       {gameOpen && gameWorld === 'fishing' && <FishingGame onClose={closeGame} onGoToNether={() => travelTo('nether')} />}
       {gameOpen && gameWorld === 'cave' && <CaveGame onClose={closeGame} />}
@@ -379,7 +380,7 @@ Viewport: ${viewport.w} x ${viewport.h}
 Fish: ${fishingState.stats.catches} caught / ${fishingState.chest.length} in chest
 F3: debug screen on
 E: advancement book
-M: world map`}
+M: personal room`}
         </pre>
       )}
     </>

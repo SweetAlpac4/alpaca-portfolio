@@ -141,9 +141,9 @@ docs/screenshots/   # gameplay and Achievement Book screenshots
 
 ## Minigames
 
-Open **Map** in the bottom left, or press `M` from any portfolio section. Choose a destination to enter its game world, then use the play button there. The map also works between game worlds. **Back to portfolio** returns you to the section you left.
+Select **Minigames** at the top of the portfolio, or press `M`, to enter Alpi’s voxel room. Drag to look around, switch between sunset and night, and click the laptop or choose **Open laptop**. Pick one of the six games on its screen, then use the play button in that world. The laptop library also works on devices without WebGL 2.
 
-The hotbar, arrow keys, and `1`–`6` move between portfolio sections. `Esc` closes the map or a game.
+You can reopen the room from a game world to choose another destination. `Esc` steps back from the laptop to the room, closes the room, or exits an open game. **Back to portfolio** returns you to the section you left. The hotbar, arrow keys, and `1`–`6` move between portfolio sections. See the [personal room handoff](docs/personal-room/README.md) for implementation and verification details.
 
 | Destination | Minigame | Phone controls |
 | --- | --- | --- |

@@ -14,6 +14,11 @@
   box-shadow: inset 2px 2px #776649, inset -2px -2px #14110b;
 }
 
+@media (max-width: 360px) {
+  .game-map-toggle { gap: 5px; padding-inline: 8px; font-size: .7rem; }
+  .game-map-toggle .map-glyph { width: 20px; }
+}
+
 .map-glyph { display: inline-flex; flex: 0 0 auto; width: 25px; height: 20px; filter: drop-shadow(1px 2px 0 #221b14); }
 .map-glyph i { flex: 1; transform: skewY(-12deg); background: linear-gradient(135deg, #e9d6a3 25%, #77916a 25% 45%, #e9d6a3 45% 60%, #6f9a9d 60% 85%, #e9d6a3 85%); }
 .map-glyph i:nth-child(2) { transform: skewY(12deg); background: linear-gradient(135deg, #c2ac79 30%, #677956 30% 65%, #c2ac79 65%); }
