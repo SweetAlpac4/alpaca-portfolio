@@ -175,3 +175,16 @@
 .laptop-viewport__content .game-world__book,
 .laptop-viewport__content .game-world .music-controls { display: none; }
 .personal-room__computer .room-games { overflow: hidden; }
+/* Use the complete physical display for the selected game. */
+.personal-room__computer[data-game-open="true"] { padding: 0; gap: 0; }
+.personal-room__computer[data-game-open="true"] .personal-room__saved,
+.personal-room__computer[data-game-open="true"] .personal-room__desktop-bar h3 { display: none; }
+.personal-room__computer[data-game-open="true"] .personal-room__desktop-bar { position: absolute; top: 8px; right: 8px; z-index: 20; }
+.personal-room__computer[data-game-open="true"] .personal-room__desktop-bar button { min-height: 32px; padding: 5px 9px; background: #132428ed; }
+.laptop-viewport__content { width: var(--game-width, 1000px); min-height: var(--game-height, 720px); }
+.laptop-viewport__content .personal-room__game { width: var(--game-width, 1000px); min-height: var(--game-height, 720px); }
+.laptop-viewport__content .personal-room__game > * { min-height: var(--game-height, 720px) !important; }
+.laptop-viewport__content .personal-room__game > .game-world { height: var(--game-height, 720px) !important; }
+.laptop-viewport__content .game-world__controls { display: none; }
+.laptop-viewport__content .fishing-overlay { padding: 0; }
+.laptop-viewport__content .fishing { max-width: none; width: 100%; border: 0; }
