@@ -380,3 +380,19 @@ Owner brief and implementation tracker. Keep this section updated in future sess
 **Laptop fit correction:** owner rejected large empty margins around game scenes. Selected games now use the entire laptop display, with a compact overlaid Minigames button, no heading/footer padding, and a virtual game canvas that matches the display aspect ratio. Removed redundant world navigation from embedded scenes. Build passes. Initial room/game implementation pushed to `main` as `c814446`; push subsequent completed fixes as meaningful commits.
 
 **In-game navigation correction:** hide the overlaid top-right Minigames button once gameplay starts. Keep it on the pre-play scene; the game's own close button returns to the library during gameplay. Implemented for all laptop games.
+
+**Loader revision resumed by owner:** replaced thin silhouette with a plump six-sided cuboid alpaca: short legs/hooves, tall ears with pink inserts, square muzzle, eye highlights and blush. Corrected CSS opacity animation flattening the 3D animal. Three ascending hops, landing squash and return hop loop; reduced motion remains static. Browser frame checks run through `scripts/room/check-loader.mjs`; preview at `/scripts/room/loader-preview.html`. Visual owner approval still pending; supersedes previous deferral.
+
+**Chair alignment:** owner requests chair centered directly in front of laptop. Seat, cushion, back and legs now use `LAPTOP_BASE.x`; camera stays above the backrest. Rebuild room illumination after this geometry edit before pushing.
+
+**Current owner direction (supersedes older loader notes):** use the soft green four-platform reference saved as `docs/personal-room/loader-pastel-reference.png`: cream block alpaca, grass-green pastel blocks and tiny flowers. Four positions loop A→B→C→D→A with hops and turns; no mountain or teleport reset. Current revised loader passed browser frame checks with no errors; owner visual approval pending.
+
+**Mayrell flower fix:** gold flower centers were excluded from the plush-material deformation. Shader now includes gold vertices within the plush bounds so centers follow the petals while room hardware remains rigid.
+
+**Chair shadow / close-up laptop:** chair now centered; old shadows remain until replacement baked maps are packed. Night bake was interrupted and restarted. Close-up rendering now allows an 8-million-pixel budget, up to 2.5× DPR (minimum 1.5× while at laptop); keyboard key edges are procedural and antialiased instead of magnifying the tiny atlas. Verify close-up quality on real device; preserve overview performance budget.
+
+**Latest loader decision:** owner reports current animation still poor and will supply a preferred HTML file inside this repository. Pause animation redesign and use that file once provided; do not treat current CSS animation as accepted. Loading-state overlap fixed by hiding the canvas (preserving layout/render dimensions) until lighting readiness; loader centered independently. Continue chair shadows, laptop clarity and Mayrell fixes while awaiting the HTML.
+
+**Room controls update:** remove visible Leave room text, retain accessible label/title; use a rounded icon-only exit button. Replace separate sun/moon buttons with one toggle showing the current mode and switching to the other on click.
+
+**Chair illumination completed:** regenerated, denoised and packed both lighting maps after chair alignment. Gold flower-center / laptop-resolution fix pushed as `c812619`. Preferred loader HTML still pending from owner; current animation is not approved.

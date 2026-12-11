@@ -138,32 +138,56 @@
 .personal-room__game { position: relative; flex: 1; min-height: 0; overflow: auto; isolation: isolate; transform: translateZ(0); contain: layout paint; }
 .personal-room__game > * { position: relative !important; inset: auto !important; width: 100% !important; height: 100% !important; min-height: 0 !important; max-height: none !important; max-width: none !important; margin: 0 !important; overflow: auto; }
 .personal-room__game [role="dialog"] { width: 100%; max-height: 100%; min-height: 0; }
-.room-mountain { width: 240px; height: 240px; margin: 0 auto 20px; perspective: 800px; }
-.room-mountain__world { position: relative; left: 64px; top: 115px; width: 112px; height: 112px; transform: rotateX(58deg) rotateZ(45deg); transform-style: preserve-3d; }
-.room-block { position: absolute; width: var(--w); height: var(--d); transform: translate3d(var(--x),var(--y),var(--z)); transform-style: preserve-3d; --top: #e6d4c2; --side: #a59cb8; --front: #c9b3b6; }
-.room-block i { position: absolute; display: block; backface-visibility: hidden; }
-.room-block i:nth-child(1) { width: var(--w); height: var(--d); background: var(--top); transform: translateZ(var(--h)); }
+/* Orthographic-style cuboids: no rounded silhouettes or flat animal sprites. */
+.room-mountain { width: 280px; height: 260px; margin: 0 auto 18px; }
+.room-mountain__world { position: relative; left: 76px; top: 118px; width: 128px; height: 128px; transform: rotateX(58deg) rotateZ(42deg); transform-style: preserve-3d; }
+.room-block { position: absolute; width: var(--w); height: var(--d); transform: translate3d(var(--x),var(--y),var(--z)); transform-style: preserve-3d; --top: #e4d9c8; --side: #8d91ac; --front: #b7adbf; }
+.room-block i { position: absolute; display: block; }
+.room-block i:nth-child(1) { width: var(--w); height: var(--d); background: var(--top); transform: translateZ(var(--h)); box-shadow: inset 0 0 0 .5px #ffffff16; }
 .room-block i:nth-child(2) { width: var(--w); height: var(--h); background: var(--front); transform-origin: top; transform: translateY(var(--d)) rotateX(90deg); }
 .room-block i:nth-child(3) { width: var(--h); height: var(--d); background: var(--side); transform-origin: left; transform: translateX(var(--w)) rotateY(-90deg); }
 .room-block i:nth-child(4) { width: var(--w); height: var(--h); background: var(--front); transform-origin: top; transform: translateZ(var(--h)) rotateX(-90deg); }
 .room-block i:nth-child(5) { width: var(--h); height: var(--d); background: var(--side); transform-origin: left; transform: translateZ(var(--h)) rotateY(90deg); }
 .room-block i:nth-child(6) { width: var(--w); height: var(--d); background: var(--side); transform: rotateX(180deg); }
-.room-block--wool { --top: #fff4db; --front: #e6d6ba; --side: #c8b799; }
-.room-llama { position: absolute; transform-style: preserve-3d; animation: llama-climb 4s infinite; }
-.room-llama__eye { position: absolute; width: 3px; height: 4px; background: #342b3d; transform: translate3d(8px,-15px,44px) rotateY(90deg); }
+.room-block--wool { --top: #fff8e9; --front: #f3e7d2; --side: #dcc9ac; }
+.room-block--cream { --top: #f8e5c6; --front: #ead3ad; --side: #cbb38e; }
+.room-block--pink { --top: #f6b6ae; --front: #eaa29e; --side: #d88e94; }
+.room-block--eye { --top: #312e40; --front: #312e40; --side: #312e40; }
+.room-block--hoof { --top: #a38b81; --front: #8c736c; --side: #77616a; }
+.room-llama, .room-llama__body, .room-llama__body > span { position: absolute; transform-style: preserve-3d; }
+.room-llama { animation: llama-climb 4.8s infinite; }
+.room-llama__body { animation: llama-bounce 4.8s infinite; }
 @keyframes llama-climb {
-  0%,8% { transform: translate3d(98px,98px,22px); }
-  18% { transform: translate3d(84px,84px,58px); }
-  28%,34% { transform: translate3d(70px,70px,44px); }
-  44% { transform: translate3d(56px,56px,80px); }
-  54%,60% { transform: translate3d(42px,42px,66px); }
-  70% { transform: translate3d(28px,28px,102px); }
-  80%,88% { transform: translate3d(14px,14px,88px); opacity: 1; }
-  94% { transform: translate3d(14px,14px,88px); opacity: 0; }
-  95% { transform: translate3d(98px,98px,22px); opacity: 0; }
-  100% { transform: translate3d(98px,98px,22px); opacity: 1; }
+  0%,8% { transform: translate3d(32px,96px,8px); }
+  16% { transform: translate3d(64px,96px,48px); }
+  24%,32% { transform: translate3d(96px,96px,30px); }
+  40% { transform: translate3d(96px,64px,72px); }
+  48%,56% { transform: translate3d(96px,32px,54px); }
+  64% { transform: translate3d(64px,32px,76px); }
+  72%,80% { transform: translate3d(32px,32px,54px); }
+  88% { transform: translate3d(32px,64px,66px); }
+  96%,100% { transform: translate3d(32px,96px,8px); }
 }
-@media (prefers-reduced-motion: reduce) { .room-llama { animation: none; transform: translate3d(42px,42px,66px); } }
+@keyframes llama-bounce {
+  0%,8%,32%,56%,80%,100% { transform: scale3d(1,1,1); }
+  16%,40%,64%,88% { transform: scale3d(.96,.96,1.07); }
+  24%,48%,72%,96% { transform: scale3d(1.06,1.06,.91); }
+}
+.room-mountain__world > span, .room-llama__heading { position: absolute; transform-style: preserve-3d; }
+.room-block--grass { --top: #b6cf92; --front: #91aa82; --side: #7f997b; }
+.room-block--stem { --top: #7d9e69; --front: #7d9e69; --side: #648459; }
+.room-llama__heading { animation: llama-turn 4.8s linear infinite; }
+@keyframes llama-turn {
+  0%,24% { transform: rotateZ(90deg); }
+  32%,48% { transform: rotateZ(0deg); }
+  56%,72% { transform: rotateZ(-90deg); }
+  80%,96% { transform: rotateZ(-180deg); }
+  100% { transform: rotateZ(-270deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-llama { animation: none; transform: translate3d(32px,96px,8px); }
+  .room-llama__body, .room-llama__heading { animation: none; }
+}
 .room-exit-icon { display: inline-block; position: relative; width: 16px; height: 20px; margin-left: 8px; border: 2px solid currentColor; border-right: 0; font-family: sans-serif; font-size: 21px; line-height: 15px; text-indent: 5px; vertical-align: middle; }
 .laptop-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .laptop-viewport__content { position: absolute; width: 1000px; min-height: 720px; transform-origin: top left; }
@@ -188,3 +212,12 @@
 .laptop-viewport__content .game-world__controls { display: none; }
 .laptop-viewport__content .fishing-overlay { padding: 0; }
 .laptop-viewport__content .fishing { max-width: none; width: 100%; border: 0; }
+/* Keep the unfinished room behind the loading screen until illumination is ready. */
+.personal-room[data-status="loading"] .personal-room__canvas { visibility: hidden; }
+.personal-room[data-status="loading"] .personal-room__status { top: 50%; transform: translate(-50%, -50%); }
+.personal-room__header .personal-room__exit { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 14px; box-shadow: none; }
+.personal-room__exit .room-exit-icon { margin: 0 4px 0 0; }
+.personal-room__lighting { border-radius: 14px; }
+.personal-room__lighting button { height: 46px; color: #eadcbf; }
+.personal-room[data-lighting="sunset"] .personal-room__lighting { background: #eed6a5; }
+.personal-room[data-lighting="sunset"] .personal-room__lighting button { color: #594936; }

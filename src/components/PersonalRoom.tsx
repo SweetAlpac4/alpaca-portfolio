@@ -122,7 +122,7 @@ export function PersonalRoom({ current, onClose }: Props) {
       <canvas ref={canvas} className="personal-room__canvas" aria-hidden="true" />
       <header className="personal-room__header">
         <h2 id="personal-room-title">{t('room_title')}</h2>
-        <button type="button" className="mc-btn mc-btn--ghost" onClick={onClose}>{t('room_leave')} <span className="room-exit-icon" aria-hidden="true">→</span></button>
+        <button type="button" className="mc-btn mc-btn--ghost personal-room__exit" aria-label={t('room_leave')} title={t('room_leave')} onClick={onClose}><span className="room-exit-icon" aria-hidden="true">→</span></button>
       </header>
 
       <button ref={plush} className="personal-room__plush" aria-label="Squish Mayrell" title="Squish Mayrell" hidden={view !== 'room' || status !== 'ready'} onClick={() => renderer.current?.squish()} />
@@ -160,9 +160,13 @@ export function PersonalRoom({ current, onClose }: Props) {
           <button ref={cancelApproach} type="button" className="mc-btn mc-btn--ghost" onClick={backToRoom}>← {t('room_back')}</button>
         )}
         {view === 'room' && status === 'ready' && (
-          <div className="personal-room__lighting" role="group" aria-label={t('room_lighting')}>
-            <button type="button" aria-label={t('room_sunset')} title={t('room_sunset')} aria-pressed={lighting === 'sunset'} onClick={() => changeLighting('sunset')}><span aria-hidden="true">☀</span></button>
-            <button type="button" aria-label={t('room_night')} title={t('room_night')} aria-pressed={lighting === 'night'} onClick={() => changeLighting('night')}><span aria-hidden="true">☾</span></button>
+          <div className="personal-room__lighting">
+            <button type="button"
+              aria-label={t(lighting === 'sunset' ? 'room_night' : 'room_sunset')}
+              title={t(lighting === 'sunset' ? 'room_night' : 'room_sunset')}
+              onClick={() => changeLighting(lighting === 'sunset' ? 'night' : 'sunset')}>
+              <span aria-hidden="true">{lighting === 'sunset' ? '☀' : '☾'}</span>
+            </button>
           </div>
         )}
       </footer>
