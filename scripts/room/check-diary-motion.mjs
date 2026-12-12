@@ -11,7 +11,11 @@ try {
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/rest/v1/settings*', route => route.fulfill({json: route.request().url().includes('room_diary')
-      ? [{value:{pages:[{id:'left',title:'A page in my diary',body:'This writing belongs to the turning page.\n\nIt must never appear on a separate strip behind the cover.'},{id:'right',title:'The next page',body:'The right page stays attached to the book.'}]}}] : []}))
+      ? [{value:{pages:[
+        {id:'left',title:'A page in my diary',body:'This writing belongs to the turning page.\n\nIt must never appear on a separate strip behind the cover.'},
+        {id:'right',title:'The next page',body:'The right page stays attached to the book.'},
+        {id:'third',title:'Another spread',body:'This page is on the back of the turning sheet.'},
+      ]}}] : []}))
     await page.emulateMedia({reducedMotion:'reduce'})
     await page.goto(origin)
     await page.getByRole('button',{name:/^(Click to Play|Tap to play)$/}).click()
@@ -31,6 +35,28 @@ try {
     await page.locator('.room-diary[data-phase="reading"]').waitFor()
     const startPhases=await page.evaluate(()=>window.diaryPhases.map(p=>p.phase))
     assert.deepEqual(startPhases.filter(p=>p!=='removed'),['arriving','opening','reading'])
+    const diary=page.getByRole('dialog',{name:'Diary'})
+    const turn=diary.locator('.room-diary__turn')
+    const sheet=turn.locator('.room-diary__turn-sheet')
+    const desktop=viewport.width>640
+    await diary.getByRole('button',{name:'Next page',exact:true}).click()
+    await sheet.evaluate(node=>{
+      const animation=node.getAnimations()[0]
+      animation.pause()
+      animation.currentTime=120
+    })
+    assert.equal(await turn.getAttribute('data-direction'),'forward')
+    assert.equal(await turn.getAttribute('aria-hidden'),'true')
+    assert.equal(await sheet.locator('article').first().getAttribute('aria-label'),desktop?'Page 2':'Page 1')
+    assert.equal(await turn.locator('.room-diary__turn-face--back article').count(),desktop?1:0)
+    assert.notEqual(await sheet.evaluate(node=>getComputedStyle(node).transform),'none')
+    await diary.getByRole('heading',{name:desktop?'Another spread':'The next page',exact:true}).waitFor()
+    await page.screenshot({path:`/tmp/room-diary-motion/turn-forward-${viewport.width}.png`})
+    // Reverse while the first turn is still in progress.
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await turn.getAttribute('data-direction'),'backward')
+    await turn.waitFor({state:'detached'})
+    await diary.getByRole('heading',{name:'A page in my diary',exact:true}).waitFor()
     await page.locator('.room-diary__close').hover()
     assert.equal(await page.locator('.room-diary__close').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)','Close control stays transparent on hover')
     assert.equal(await page.locator('.room-diary__close svg').getAttribute('width'),'14')
@@ -53,6 +79,10 @@ try {
     await hotspot.focus();await page.keyboard.press('Enter')
     await page.locator('.room-diary[data-phase="reading"]').waitFor()
     assert.equal(await page.locator('.room-diary__cover').evaluate(n=>getComputedStyle(n).display),'none')
+    await page.keyboard.press('ArrowRight')
+    await diary.getByRole('heading',{name:desktop?'Another spread':'The next page',exact:true}).waitFor()
+    assert.equal(await turn.count(),0)
+    await page.keyboard.press('ArrowLeft')
     await page.screenshot({path:`/tmp/room-diary-motion/reading-${viewport.width}.png`})
     // Freeze CSS-only poses for visual review without changing the tested state machine.
     await page.emulateMedia({reducedMotion:'no-preference'})
@@ -73,7 +103,7 @@ try {
     await page.keyboard.press('Escape')
     await page.locator('.room-diary').waitFor({state:'detached'})
     assert.deepEqual(errors,[])
-    console.log(`Diary motion passed at ${viewport.width}px: staged arrival/open/close/depart, early Escape, repeated dismissal, focus restore, reduced motion.`)
+    console.log(`Diary motion passed at ${viewport.width}px: staged arrival/open/close/depart, forward and backward turns, early Escape, focus restore, reduced motion.`)
     await page.close()
   }
 } finally { await browser.close() }

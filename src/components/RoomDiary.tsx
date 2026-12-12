@@ -21,6 +21,7 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   closeCallback.current = onClose
   const reading = phase === 'reading'
   const [index, setIndex] = useState(0)
+  const [turnFrom, setTurnFrom] = useState<number | null>(null)
   const [single, setSingle] = useState(() => window.matchMedia('(max-width: 640px)').matches)
   const query = useQuery({ queryKey: ['room-diary'], queryFn: fetchDiary, staleTime: 0 })
   const [pages, setPages] = useState<DiaryLeaf[]>([])
@@ -28,9 +29,14 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   const step = single ? 1 : 2
   const start = Math.floor(Math.min(index, Math.max(0, pages.length - 1)) / step) * step
   const previous = start > 0, next = start + step < pages.length
+  const turning = reading && !reducedMotion && turnFrom !== null && turnFrom !== start
+  const forward = turnFrom !== null && turnFrom < start
+  const turningSide = !single && forward ? 1 : 0
+  const restingSide = 1 - turningSide
 
   function turnPage(nextIndex: number) {
     if (!reading) return
+    setTurnFrom(reducedMotion ? null : start)
     setIndex(nextIndex)
     // Keep keyboard navigation working when the clicked arrow becomes disabled.
     dialog.current?.focus({ preventScroll: true })
@@ -39,6 +45,7 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   function dismiss() {
     if (closeRequested.current) return
     closeRequested.current = true
+    setTurnFrom(null)
     if (reducedMotion) closeCallback.current()
     else if (reading) setPhase('closing')
   }
@@ -64,13 +71,19 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   }, [query.data, single])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 640px)')
-    const update = () => setSingle(media.matches)
+    const update = () => {
+      setTurnFrom(null)
+      setSingle(media.matches)
+    }
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const update = () => setReducedMotion(media.matches)
+    const update = () => {
+      setTurnFrom(null)
+      setReducedMotion(media.matches)
+    }
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])
@@ -90,10 +103,11 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(timeout)
   }, [phase, reducedMotion])
 
-  function renderPage(offset: number, moving = false) {
-    const page = pages[start + offset]
-    return <article key={start + offset} className="room-diary__page" aria-label={`${id ? 'Halaman' : 'Page'} ${start + offset + 1}`}>
-      <div className="room-diary__folio" aria-hidden="true">{page || offset === 0 ? `${id ? 'Halaman' : 'Page'} ${start + offset + 1} ${id ? 'dari' : 'of'} ${Math.max(1, pages.length)}` : ''}</div>
+  function renderPage(spreadStart: number, offset: number, moving = false) {
+    const pageIndex = spreadStart + offset
+    const page = pages[pageIndex]
+    return <article key={pageIndex} className="room-diary__page" data-side={offset === 1 ? 'right' : 'left'} aria-label={`${id ? 'Halaman' : 'Page'} ${pageIndex + 1}`}>
+      <div className="room-diary__folio" aria-hidden="true">{page || offset === 0 ? `${id ? 'Halaman' : 'Page'} ${pageIndex + 1} ${id ? 'dari' : 'of'} ${Math.max(1, pages.length)}` : ''}</div>
       <div className="room-diary__writing">
         {page ? <>{page.title && <h2>{page.title}</h2>}<p>{page.body}</p></>
           : offset === 0 ? <div className="room-diary__notice">
@@ -120,16 +134,23 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
         <button disabled={!reading} className="room-diary__close" aria-label={id ? 'Tutup diary' : 'Close diary'} onClick={dismiss}><Cross2Icon width={14} height={14} /></button>
         <div className="room-diary__binding">
           <div aria-hidden={!reading} className="room-diary__spread">
-            {Array.from({ length: step }, (_, offset) => renderPage(offset))}
+            {Array.from({ length: step }, (_, offset) => renderPage(start, offset))}
             <div className="room-diary__page room-diary__measure" aria-hidden="true">
               <div className="room-diary__folio" />
               <div className="room-diary__writing" ref={measuring}><h2 hidden /><p /></div>
             </div>
+            {turning && <div key={start} className="room-diary__turn" data-direction={forward ? 'forward' : 'backward'} aria-hidden="true">
+              {!single && <div className="room-diary__turn-under">{renderPage(turnFrom, restingSide, true)}</div>}
+              <div className="room-diary__turn-sheet" onAnimationEnd={() => setTurnFrom(null)}>
+                <div className="room-diary__turn-face">{renderPage(turnFrom, turningSide, true)}</div>
+                {!single && <div className="room-diary__turn-face room-diary__turn-face--back">{renderPage(start, restingSide, true)}</div>}
+              </div>
+            </div>}
           </div>
         </div>
         <div className="room-diary__cover" aria-hidden="true">
           <div className="room-diary__cover-front"><span>DIARY</span></div>
-          <div className="room-diary__cover-back">{!single && renderPage(0, true)}</div>
+          <div className="room-diary__cover-back">{!single && renderPage(start, 0, true)}</div>
         </div>
         <nav aria-hidden={!reading} className="room-diary__navigation" aria-label={id ? 'Navigasi halaman' : 'Page navigation'}>
           <button disabled={!reading || !previous} aria-label={id ? 'Halaman sebelumnya' : 'Previous page'} onClick={() => turnPage(start - step)}><ChevronLeftIcon width={24} height={24} /></button>
