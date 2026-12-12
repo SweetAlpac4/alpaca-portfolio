@@ -1,11 +1,15 @@
 import roomLighting from '../assets/room/manifest.json'
 import dayLightingUrl from '../assets/room/day.png'
 import nightLightingUrl from '../assets/room/night.png'
+import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
 import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
 import { createRoomTerrain } from './roomTerrain'
+import { ROOM_HOTSPOTS, type RoomHotspotId } from './roomHotspots'
+import { createRoomObjectRenderer } from './roomObjectRenderer'
 
 export type RoomLighting = 'sunset' | 'night'
 export type RoomRenderer = {
+  beginPointer: (event: PointerEvent) => void
   approachLaptop: () => void
   leaveLaptop: () => void
   setLighting: (mode: RoomLighting) => void
@@ -20,6 +24,8 @@ type RoomOptions = {
   onError: () => void
   onPlushPosition?: (x: number, y: number) => void
   onLaptopPosition?: (x: number, y: number) => void
+  onHotspotPosition?: (id: RoomHotspotId, x: number, y: number, width: number, height: number, visible: boolean) => void
+  onHotspot?: (id: RoomHotspotId) => void
   onScreenBounds?: (left: number, top: number, width: number, height: number) => void
 }
 type Vector3 = [number, number, number]
@@ -141,12 +147,13 @@ in vec4 shadowPosition;
 uniform sampler2D atlas;
 uniform sampler2D dayLighting;
 uniform sampler2D nightLighting;
+uniform sampler2D wallpaper;
+uniform vec2 wallpaperFit;
 uniform float bakedReady;
 uniform sampler2D shadowMap;
 uniform vec3 sunDirection;
 uniform vec3 eye;
 uniform float night;
-uniform float boot;
 out vec4 color;
 
 float sunlight() {
@@ -234,7 +241,7 @@ void main() {
     vec3 daylight = pow(texture(dayLighting, lightingUv).rgb, vec3(2.0)) * 4.0;
     vec3 moonlight = pow(texture(nightLighting, lightingUv).rgb, vec3(2.0)) * 4.0;
     light = mix(daylight, moonlight * 1.45, night);
-    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), boot * .8);
+    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), .8);
   } else {
     vec3 ambientLight = mix(vec3(.35, .38, .36), vec3(.11, .16, .22), night);
     // Ground and wall proximity give the block corners a soft contact shadow.
@@ -254,7 +261,7 @@ void main() {
       * mix(vec3(1.4, 1.18, .86), vec3(.22, .32, .46), night);
     light += lamp(vec3(2.7, 3.0, -2.1), vec3(1.0, .68, .36), mix(.8, 2.2, night));
     light += lamp(vec3(-.85, 1.55, -2.75), vec3(1.0, .64, .32), mix(.6, 1.7, night));
-    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), boot * 1.8);
+    light += lamp(vec3(1.35, 2.1, -2.1), vec3(.24, .65, .56), 1.8);
     // Warm floor bounce preserves the texture in the unlit faces.
     light += vec3(.14, .075, .025) * (1.0 - night * .7) * max(-surfaceNormal.y, 0.0);
   }
@@ -273,12 +280,10 @@ void main() {
   result *= mix(mix(vec3(1.12,.93,.88), vec3(.94,.90,1.13), smoothstep(-3.0,3.0,worldPosition.x)), vec3(1.0), night);
   if (emissive > 0.0) result += base * emissive * 1.5;
   if (emissive < -.5) {
-    float sweep = smoothstep(.0, .15, boot - (1.0 - textureUv.y) * .6);
-    vec3 screen = base * 1.7 + vec3(.035, .14, .10);
-    float line = step(.84, fract(textureUv.y * 100.0)) * .025;
-    result = mix(vec3(.004, .008, .008), screen + line, sweep);
-    vec3 view = normalize(eye - worldPosition);
-    result += vec3(.035, .055, .065) * pow(1.0 - abs(dot(view, surfaceNormal)), 3.0);
+    // Preserve the supplied file: rotate its sampling 90 degrees counterclockwise.
+    vec2 screenUv = (vec2(1.0-textureUv.x, textureUv.y)-.5)*wallpaperFit+.5;
+    color = vec4(texture(wallpaper, vec2(1.0-screenUv.y, screenUv.x)).rgb, 1.0);
+    return;
   }
   color = vec4(pow(filmic(result), vec3(1.0 / 2.2)), 1.0);
 }`
@@ -497,6 +502,11 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const mesh = uploadMesh(vertices, lightUvs)
     const terrain = createRoomTerrain()
     const terrainMesh = uploadMesh(terrain.vertices, new Float32Array(0))
+    const objects = ROOM_HOTSPOTS.map(hotspot => {
+      const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry())
+      resources.push(renderer.dispose)
+      return { hotspot, renderer }
+    })
     const terrainAtlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -524,11 +534,15 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
     gl.bindVertexArray(terrainMesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
+    for (const { hotspot, renderer } of objects) renderer.draw(lightProjection, hotspot.position, hotspot.scale, 0, 0, SUN, false)
 
     const dayLighting = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]))
     const nightLighting = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128,128,128,255]))
+    const wallpaper = texture()
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([85,155,220,255]))
+    let wallpaperFit: [number, number] = [1, 1]
     const sceneTexture = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -556,7 +570,6 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     let lightingSettled = false
     let firstFrame = true
     let squishStart = -10000
-    let boot = 0
     let viewProjection = new Float32Array(16)
     let transition: { start: number; from: Camera; to: Camera; opening: boolean } | null = null
     let camera: Camera = orbitCamera()
@@ -633,9 +646,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
           const progress = motion.matches ? 1 : clamp(elapsed / 1650, 0, 1)
           const eased = progress * progress * (3 - 2 * progress)
           camera = { eye: mix(transition.from.eye, transition.to.eye, eased), target: mix(transition.from.target, transition.to.target, eased) }
-          boot = transition.opening ? clamp((elapsed - 1350) / 650, 0, 1) : 0
-          if (motion.matches) boot = transition.opening ? 1 : 0
-          if (progress === 1 && (!transition.opening || boot === 1)) {
+          if (progress === 1) {
             completed = transition.opening
             transition = null
           }
@@ -659,7 +670,8 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(sceneProgram, 'sunDirection', normalize(subtract(SUN, [0, 1, 0])))
         vector(sceneProgram, 'eye', camera.eye)
         scalar(sceneProgram, 'night', night)
-        scalar(sceneProgram, 'boot', boot)
+        bindTexture(sceneProgram, 'wallpaper', wallpaper, 4)
+        gl.uniform2f(gl.getUniformLocation(sceneProgram, 'wallpaperFit'), ...wallpaperFit)
         const squishAge = (now - squishStart) / 1000
         scalar(sceneProgram, 'squish', motion.matches ? 0 : Math.exp(-squishAge * 5) * Math.sin(squishAge * 19))
         scalar(sceneProgram, 'bakedReady', bakedReady)
@@ -673,6 +685,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         bindTexture(sceneProgram, 'atlas', terrainAtlas, 0)
         gl.bindVertexArray(terrainMesh.vao)
         gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
+        for (const { hotspot, renderer } of objects) renderer.draw(viewProjection, hotspot.position, hotspot.scale, 0, night, camera.eye)
 
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampleBuffer)
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneBuffer)
@@ -699,6 +712,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
           options.onPlushPosition?.((plush[0] * .5 + .5) * canvas.clientWidth, (.5 - plush[1] * .5) * canvas.clientHeight)
           const projected = project(LAPTOP, viewProjection)
           options.onLaptopPosition?.((projected[0] * .5 + .5) * canvas.clientWidth, (.5 - projected[1] * .5) * canvas.clientHeight)
+          for (const hotspot of ROOM_HOTSPOTS) {
+            const bounds = hotspotBounds(hotspot)
+            options.onHotspotPosition?.(hotspot.id, bounds.x, bounds.y, bounds.width, bounds.height, bounds.visible && !transition)
+          }
         } else if (!transition) positionLibrary()
         if (firstFrame && lightingSettled) {
           firstFrame = false
@@ -740,6 +757,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     }
     function pointerMove(event: PointerEvent) {
       const pointer = pointers.get(event.pointerId)
+      if (!pointer && !laptopOpen && !transition) {
+        const hit = hitsHotspot(event)
+        canvas.style.cursor = hit || hitsLaptop(event) ? 'pointer' : 'grab'
+      }
       if (!pointer || laptopOpen || transition) return
       const deltaX = event.clientX - pointer.x
       const deltaY = event.clientY - pointer.y
@@ -777,13 +798,47 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       return x >= Math.min(...xs) - slop && x <= Math.max(...xs) + slop
         && y >= Math.min(...ys) - slop && y <= Math.max(...ys) + slop
     }
+    function hotspotBounds(hotspot: typeof ROOM_HOTSPOTS[number]) {
+      const points: Vector3[] = []
+      for (const x of [hotspot.min[0], hotspot.max[0]]) {
+        for (const y of [hotspot.min[1], hotspot.max[1]]) {
+          for (const z of [hotspot.min[2], hotspot.max[2]]) points.push(project([x,y,z], viewProjection))
+        }
+      }
+      const xs = points.map(p => (.5 + p[0] / 2) * canvas.clientWidth)
+      const ys = points.map(p => (.5 - p[1] / 2) * canvas.clientHeight)
+      const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys)
+      return {
+        x: (left + right) / 2, y: (top + bottom) / 2,
+        width: Math.max(44, right - left), height: Math.max(44, bottom - top),
+        visible: points.every(p => p[2] >= -1 && p[2] <= 1) && right >= 0 && left <= canvas.clientWidth && bottom >= 0 && top <= canvas.clientHeight,
+      }
+    }
+    function hitsHotspot(event: PointerEvent): RoomHotspotId | null {
+      const rect = canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left, y = event.clientY - rect.top
+      const slop = event.pointerType === 'touch' ? 5 : 0
+      const hits = ROOM_HOTSPOTS.filter(hotspot => {
+        const bounds = hotspotBounds(hotspot)
+        return bounds.visible && Math.abs(x - bounds.x) <= bounds.width / 2 + slop && Math.abs(y - bounds.y) <= bounds.height / 2 + slop
+      })
+      hits.sort((a,b) => project([...a.anchor], viewProjection)[2] - project([...b.anchor], viewProjection)[2])
+      return hits[0]?.id ?? null
+    }
+    function pointerLeave() {
+      canvas.style.cursor = ''
+    }
     function pointerUp(event: PointerEvent) {
       const pointer = pointers.get(event.pointerId)
       if (!pointer) return
       pointers.delete(event.pointerId)
       const wasClick = !pinching && !pointer.dragged && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 7
       if (pointers.size === 0) pinching = false
-      if (wasClick && event.type === 'pointerup' && hitsLaptop(event)) approachLaptop()
+      if (wasClick && event.type === 'pointerup' && !laptopOpen && !transition) {
+        const hit = hitsHotspot(event)
+        if (hit) options.onHotspot?.(hit)
+        else if (hitsLaptop(event)) approachLaptop()
+      }
     }
     function wheel(event: WheelEvent) {
       event.preventDefault()
@@ -806,6 +861,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     observer.observe(canvas)
     canvas.addEventListener('pointerdown', pointerDown)
     canvas.addEventListener('pointermove', pointerMove)
+    canvas.addEventListener('pointerleave', pointerLeave)
     canvas.addEventListener('pointerup', pointerUp)
     canvas.addEventListener('pointercancel', pointerUp)
     canvas.addEventListener('lostpointercapture', pointerUp)
@@ -816,6 +872,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       observer.disconnect()
       canvas.removeEventListener('pointerdown', pointerDown)
       canvas.removeEventListener('pointermove', pointerMove)
+      canvas.removeEventListener('pointerleave', pointerLeave)
       canvas.removeEventListener('pointerup', pointerUp)
       canvas.removeEventListener('pointercancel', pointerUp)
       canvas.removeEventListener('lostpointercapture', pointerUp)
@@ -828,9 +885,9 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       if (!disposed && !lightingSettled) { lightingSettled = true; requestDraw() }
     }, 8000)
     resources.push(() => { abort.abort(); window.clearTimeout(lightingTimeout) })
-    async function loadLighting(url: string, target: WebGLTexture) {
+    async function loadTexture(url: string, target: WebGLTexture) {
       const response = await fetch(url, { signal: abort.signal })
-      if (!response.ok) throw new Error('Unable to load room illumination')
+      if (!response.ok) throw new Error('Unable to load room texture')
       const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
       if (disposed) { bitmap.close(); return }
       gl.activeTexture(gl.TEXTURE0)
@@ -839,13 +896,23 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      const size = { width: bitmap.width, height: bitmap.height }
       bitmap.close()
+      return size
     }
-    void Promise.all([loadLighting(dayLightingUrl, dayLighting), loadLighting(nightLightingUrl, nightLighting)])
+    void loadTexture(wallpaperUrl, wallpaper).then(size => {
+      if (disposed || !size) return
+      const imageAspect = size.height / size.width
+      const screenAspect = LAPTOP_SCREEN.width / LAPTOP_SCREEN.height
+      wallpaperFit = imageAspect > screenAspect ? [screenAspect / imageAspect, 1] : [1, imageAspect / screenAspect]
+      requestDraw()
+    }).catch(() => { /* Keep a lit blue display if the wallpaper cannot load. */ })
+    void Promise.all([loadTexture(dayLightingUrl, dayLighting), loadTexture(nightLightingUrl, nightLighting)])
       .then(() => { if (!disposed) { window.clearTimeout(lightingTimeout); bakedReady = roomLighting.vertices === visibleVertexCount ? 1 : 0; lightingSettled = true; requestDraw() } })
       .catch(() => { window.clearTimeout(lightingTimeout); if (!disposed) { lightingSettled = true; requestDraw() } })
     requestDraw()
     return {
+      beginPointer: pointerDown,
       approachLaptop,
       squish() { squishStart = performance.now(); requestDraw() },
       leaveLaptop,

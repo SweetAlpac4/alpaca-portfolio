@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ['--enable-unsafe-swiftshader'] })
 try {
  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
  await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -9,13 +9,19 @@ try {
  await page.waitForTimeout(2500)
  await page.getByRole('button', {name:'Click to Play', exact:true}).click()
  await page.getByRole('button', {name: "Nabil's room", exact:true}).click()
- await page.waitForTimeout(2500)
-
+ await page.locator('.personal-room[data-status="ready"]').waitFor({timeout:30000})
  await page.locator('.personal-room__laptop').click()
- await page.waitForTimeout(2500)
+ await page.locator('.personal-room[data-view="laptop"]').waitFor()
+ await page.locator('.personal-room__wallpaper img').evaluate(image => image.decode())
+ const image = await page.locator('.personal-room__wallpaper img').boundingBox()
+ const display = await page.locator('.personal-room__computer').boundingBox()
+ if (Math.abs(image.width-display.width)>1 || Math.abs(image.height-display.height)>1) throw Error('Wallpaper must fill the display')
+ await page.screenshot({path:'/tmp/room-laptop-wallpaper.png'})
+ await page.getByRole('button', {name:'Minigames',exact:true}).click()
  await page.locator('.room-games__game').first().click()
  await page.locator('.game-world__play').click()
  console.log('Embedded game:', await page.locator('.personal-room__game .fishing').count())
  await page.screenshot({path:'/tmp/room-check.png'})
  console.log('Errors:',errors)
+ if(errors.length) throw Error(errors.join('; '))
 } finally { await browser.close() }

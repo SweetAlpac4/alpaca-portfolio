@@ -4,7 +4,7 @@ Historical baseline below; see the [current request tracker](../../README.md#per
 
 Updated 11 December 2026. The room, first-person laptop, and six minigame destinations are implemented and browser-tested.
 
-Select the **room door icon** or press `M` from the portfolio or a game world. Drag to orbit the room, scroll or pinch to zoom, and use **Sunset** or **Night** to change the light. Click the laptop lid or keyboard. Keyboard users can focus the laptop with Tab and activate it with Enter. The camera moves to the desk and the laptop powers on. **Back to room** or `Esc` cancels the approach or leaves the laptop. A second `Esc` closes the room.
+Select the **room door icon** or press `M` from the portfolio or a game world. Drag to orbit the room, scroll or pinch to zoom, and use **Sunset** or **Night** to change the light. The laptop stays on with the owner's wallpaper. Click the laptop lid or keyboard, or focus it with Tab and press Enter, to approach the desktop. Open its **Minigames** shortcut to reach the six games. `Esc` steps back through the game, library, desktop and room; it can also cancel the approach.
 
 ![The six minigames on the laptop display, with the keyboard visible below](../screenshots/room-laptop.webp)
 
@@ -13,6 +13,19 @@ The room now uses 64-pixel low-contrast material tiles, subtly rounded block edg
 The lighting rebuild takes its workflow cue from [Sooah’s Room Folio](https://github.com/andrewwoan/sooahs-room-folio), while retaining the block architecture and original room assets. See the [baking instructions](../../scripts/room/README.md) before changing furniture or geometry.
 
 ## Implementation
+
+Lavender prototype (12 December 2026): a small lavender pot sits on the coffee table. Click or tap the flowers, or focus them with Tab and press Enter, to open a slowly rotating close-up. The room keeps its brightness behind a soft blur; the personal story appears directly over it without a card. Click anywhere, press Enter/Space, or press Esc to dismiss only the close-up with a short shrink/fade animation. There are no visible close/pause buttons, hover labels, or room instruction text. Reduced motion disables rotation and entrance/exit animations. The story recalls the owner's morning walks to elementary school, what they remember learning about mosquitoes, and the meanings they associate with lavender.
+
+`roomHotspots.ts` registers the model, placement, bounds, accessible name and localized story. `lavenderGeometry.ts` supplies the same procedural model to the room and `RoomObjectInspect`; a separate colored-mesh renderer keeps the existing baked furniture and illumination intact. Pointer picking preserves orbit drags and pinch gestures, and inspection uses a native modal with focus restoration. Failed close-up rendering leaves the story readable.
+
+The owner subsequently supplied the laptop wallpaper. `src/assets/room/laptop-wallpaper.jpg` preserves that original image; WebGL sampling and the desktop image rotate it 90° counterclockwise without regenerating the art. The screen stays lit during room orbit, approach and return. The desktop exposes a Minigames shortcut; the existing library and games remain behind it.
+
+Terrarium (12 December 2026): a cork-topped glass jar sits at the back-right of the desk, beside the laptop. It contains drainage stones, charcoal/soil layers, moss, a branching miniature tree, ferns and rocks. `terrariumGeometry.ts` supplies opaque contents and a separate glass shell; the shared object renderer draws the transparent back/front faces with depth testing and a soft edge reflection, without adding opaque glass to the shadow map. It uses the same inspection, rotation, dismissal, accessibility and reduced-motion behavior as lavender. The owner's EN/ID story explains liking its greenery and miniature world, jokes about having no humans damaging it or cutting down trees, and keeps making a real terrarium as a future wish.
+
+Owner's remaining ideas: top-three favorite books and music, a personal notebook (favorite color, hobbies, Mayrell/alpaca stories), a future novel shortcut, and a bottle of Teh Pucuk Harum Less Sugar. These are recorded for later work.
+
+Browser verification: `ROOM_ORIGIN=http://127.0.0.1:5175 PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium node scripts/room/check-lavender.mjs`. Screenshots default to `/tmp/room-lavender`.
+Set `ROOM_OBJECT=terrarium` to run the same desktop, mobile, motion, context-loss and navigation checks for the terrarium; its screenshots go to `/tmp/room-terrarium`.
 
 Approved diorama (12 December 2026): `roomTerrain.ts` adds a separate grass, soil, and stone base with a stepped outline, small rocks, and flowers. It uses a small procedural material atlas and the renderer's live lighting and shadow map; the room geometry and baked illumination stay unchanged. The overview camera frames the deeper base. Desktop, portrait, landscape, orbit, lighting toggles, and laptop access were checked in Chromium. The pre-diorama checkpoint is `d6b1524` on `main`; the owner approved this diorama for `main` before expanding the landscape.
 

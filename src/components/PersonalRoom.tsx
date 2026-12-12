@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { SunIcon, MoonIcon, ExitIcon } from '@radix-ui/react-icons'
+import { SunIcon, MoonIcon, ExitIcon, GridIcon } from '@radix-ui/react-icons'
+import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
 import { useLang } from '../i18n'
 import type { RoomLighting, RoomRenderer } from '../lib/personalRoom'
 import { GameWorld, GameLibrary, type GameWorldId } from './GameWorlds'
@@ -12,6 +13,8 @@ import { LaptopViewport } from './LaptopViewport'
 import { useFishing } from './FishingProvider'
 import { useNether } from './NetherProvider'
 import { RoomLoader } from './RoomLoader'
+import { ROOM_HOTSPOTS, type RoomHotspotId } from '../lib/roomHotspots'
+import { RoomObjectInspect } from './RoomObjectInspect'
 import './PersonalRoom.css'
 
 type Props = {
@@ -27,11 +30,15 @@ export function PersonalRoom({ current, onClose }: Props) {
   const { state: nether } = useNether()
   const [playing, setPlaying] = useState(false)
   const [game, setGame] = useState<GameWorldId | null>(null)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const selectGame = (id: GameWorldId | null) => { setPlaying(false); setGame(id) }
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const plush = useRef<HTMLButtonElement>(null)
   const laptop = useRef<HTMLButtonElement>(null)
+  const hotspots = useRef(new Map<RoomHotspotId, HTMLButtonElement>())
+  const [inspecting, setInspecting] = useState<RoomHotspotId | null>(null)
+  const inspectedObject = ROOM_HOTSPOTS.find(object => object.id === inspecting)
   const screen = useRef<HTMLHeadingElement>(null)
   const cancelApproach = useRef<HTMLButtonElement>(null)
   const renderer = useRef<RoomRenderer | null>(null)
@@ -76,6 +83,16 @@ export function PersonalRoom({ current, onClose }: Props) {
           laptop.current.style.setProperty('--laptop-x', `${x}px`)
           laptop.current.style.setProperty('--laptop-y', `${y}px`)
         },
+        onHotspotPosition: (id, x, y, width, height, visible) => {
+          const node = hotspots.current.get(id)
+          if (!node) return
+          Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`, visibility: visible ? 'visible' : 'hidden' })
+        },
+        onHotspot: id => {
+          if (disposed) return
+          hotspots.current.get(id)?.focus({ preventScroll: true })
+          setInspecting(id)
+        },
         onScreenBounds: (left, top, width, height) => {
           const style = dialog.current?.style
           if (!style) return
@@ -101,6 +118,10 @@ export function PersonalRoom({ current, onClose }: Props) {
     previousView.current = view
   }, [view])
 
+  useLayoutEffect(() => {
+    if (view === 'laptop') screen.current?.focus({ preventScroll: true })
+  }, [libraryOpen])
+
   function openLaptop() {
     if (status === 'unavailable') {
       setView('laptop')
@@ -110,6 +131,7 @@ export function PersonalRoom({ current, onClose }: Props) {
   }
 
   function backToRoom() {
+    setLibraryOpen(false)
     setView('room')
     renderer.current?.leaveLaptop()
   }
@@ -121,10 +143,12 @@ export function PersonalRoom({ current, onClose }: Props) {
 
   return (
     <dialog ref={dialog} tabIndex={-1} className="personal-room" aria-labelledby="personal-room-title"
-      data-view={view} data-status={status} data-lighting={lighting}
+      data-view={view} data-status={status} data-lighting={lighting} data-inspecting={!!inspecting}
       onCancel={event => {
         event.preventDefault()
-        if (game) selectGame(null)
+        if (inspecting) setInspecting(null)
+        else if (game) selectGame(null)
+        else if (view === 'laptop' && libraryOpen) setLibraryOpen(false)
         else if (view === 'room') onClose()
         else backToRoom()
       }}>
@@ -139,14 +163,24 @@ export function PersonalRoom({ current, onClose }: Props) {
         aria-label={t('room_laptop')} hidden={view !== 'room' || status === 'loading'} onClick={openLaptop}>
         <span>{t('room_laptop')}</span>
       </button>
+      {ROOM_HOTSPOTS.map(object => <button key={object.id} type="button" className="personal-room__hotspot" data-hotspot={object.id}
+        ref={node => { if (node) hotspots.current.set(object.id, node); else hotspots.current.delete(object.id) }}
+        hidden={view !== 'room' || status !== 'ready'} aria-label={t(object.label)} aria-haspopup="dialog"
+        onPointerDown={event => renderer.current?.beginPointer(event.nativeEvent)}
+        onClick={event => { if (event.detail === 0) setInspecting(object.id) }} />)}
 
       {view === 'laptop' && (
-        <section className="personal-room__computer" data-game-open={!!game} aria-labelledby="room-games-title">
+        <section className="personal-room__computer" data-game-open={!!game} data-app={libraryOpen ? 'games' : 'desktop'} aria-labelledby="room-games-title">
+          {!libraryOpen && <div className="personal-room__wallpaper"><img src={wallpaperUrl} alt="" draggable={false} onError={event => { event.currentTarget.hidden = true }} /></div>}
           <header className="personal-room__desktop-bar">
-            <h3 ref={screen} id="room-games-title" tabIndex={-1}>{t('minigames')}</h3>
-            {!playing && <button type="button" className="mc-btn mc-btn--ghost" onClick={game ? () => selectGame(null) : backToRoom}>← {game ? t('minigames') : t('room_back')}</button>}
+            <h3 ref={screen} id="room-games-title" tabIndex={-1}>{t(libraryOpen ? 'minigames' : 'room_desktop')}</h3>
+            {!playing && <button type="button" className="mc-btn mc-btn--ghost" onClick={game ? () => selectGame(null) : libraryOpen ? () => setLibraryOpen(false) : backToRoom}>← {t(game ? 'minigames' : libraryOpen ? 'room_desktop' : 'room_back')}</button>}
           </header>
-          {game ? <LaptopViewport><div className="personal-room__game" key={game}>
+          {!libraryOpen ? <div className="personal-room__shortcuts">
+            <button type="button" className="personal-room__shortcut" onClick={() => setLibraryOpen(true)}>
+              <GridIcon width={32} height={32} aria-hidden="true" /><span>{t('minigames')}</span>
+            </button>
+          </div> : game ? <LaptopViewport><div className="personal-room__game" key={game}>
             {!playing ? <GameWorld id={game} covered={false} mapOpen={false}
               hasWardenRod={fishing.rods.includes('warden')} soulFlame={nether.soulFlame} dragonReturns={false}
               onMap={() => selectGame(null)} onBook={() => {}} onLeave={() => selectGame(null)} onPlay={() => setPlaying(true)} /> : <>
@@ -156,7 +190,7 @@ export function PersonalRoom({ current, onClose }: Props) {
             {game === 'nether' && <NetherGame onClose={() => selectGame(null)} onGoToFishing={() => selectGame('fishing')} />}
             {game === 'flight' && <EndFlightGame onClose={() => selectGame(null)} onHome={() => selectGame(null)} />}
           </>}</div></LaptopViewport> : <GameLibrary current={current} onTravel={selectGame} />}
-          <p className="personal-room__saved">{t('room_saved')}</p>
+          {libraryOpen && <p className="personal-room__saved">{t('room_saved')}</p>}
         </section>
       )}
 
@@ -164,7 +198,7 @@ export function PersonalRoom({ current, onClose }: Props) {
         <div className="personal-room__status" role="status">{status === 'loading' && <RoomLoader />}<p>{t(status === 'loading' ? 'room_loading' : 'room_unavailable')}</p></div>
       )}
       <footer className="personal-room__footer">
-        <p aria-live="polite">{view === 'approaching' ? t('room_booting') : view === 'room' && status === 'ready' ? t('room_hint') : ''}</p>
+        {view === 'approaching' && <p aria-live="polite">{t('room_booting')}</p>}
         {view === 'approaching' && (
           <button ref={cancelApproach} type="button" className="mc-btn mc-btn--ghost" onClick={backToRoom}>← {t('room_back')}</button>
         )}
@@ -179,6 +213,7 @@ export function PersonalRoom({ current, onClose }: Props) {
           </div>
         )}
       </footer>
+      {inspectedObject && <RoomObjectInspect object={inspectedObject} onClose={() => setInspecting(null)} />}
     </dialog>
   )
 }
