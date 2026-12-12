@@ -1,7 +1,7 @@
+import { createShipGeometry } from './shipGeometry'
 import type { TranslationKey } from '../i18n'
 import { createLavenderGeometry } from './lavenderGeometry'
 import { createTerrariumGeometry } from './terrariumGeometry'
-import { createTeaBottleGeometry } from './teaBottleGeometry'
 import type { RoomObjectGeometry } from './roomObjectRenderer'
 
 export const LAVENDER_POSITION = [-.47, .70, 1.49] as const
@@ -50,18 +50,12 @@ export const ROOM_HOTSPOTS = [{
   min: [2.54, 1.65, -3.19],
   max: [3.36, 2.70, -2.37],
 }, {
-  id: 'tea',
-  createGeometry: createTeaBottleGeometry,
-  position: [2.55, 1.65, -1.97],
-  scale: .36,
-  preview: { centerY: .95, extent: 1.15 },
-  label: 'room_tea_open',
-  title: 'room_tea_title',
-  subtitle: 'room_tea_subtitle',
-  paragraphs: ['room_tea_favorite', 'room_tea_memory'],
-  anchor: [2.55, 1.97, -1.97],
-  min: [2.42, 1.65, -2.10],
-  max: [2.68, 2.34, -1.84],
+  id: 'ship', createGeometry: createShipGeometry,
+  position: [2.55, 1.65, -1.97], scale: .36,
+  preview: { centerY: 1, extent: 1.25 },
+  label: 'room_ship_open', title: 'room_ship_title', subtitle: 'room_ship_subtitle',
+  paragraphs: ['room_ship_paradox', 'room_ship_twist', 'room_ship_reason'],
+  anchor: [2.55, 2.02, -1.97], min: [2.16, 1.65, -2.10], max: [3.02, 2.37, -1.84],
 }] as const satisfies readonly HotspotDefinition[]
 
 export type RoomHotspot = typeof ROOM_HOTSPOTS[number]

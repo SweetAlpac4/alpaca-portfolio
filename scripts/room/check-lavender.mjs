@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 const origin = process.env.ROOM_ORIGIN || 'http://127.0.0.1:5175'
 const objectId = process.env.ROOM_OBJECT || 'lavender'
 const stories = {
+  ship: { en: /original part/, fallback: /I just do/, id: /papannya diganti/ },
   lavender: { en: /elementary school/, fallback: /sincere love/, id: /Waktu SD/ },
   terrarium: { en: /little worlds/, fallback: /make a terrarium/, id: /penebangan liar/ },
   tea: { en: /since high school/, fallback: /Less Sugar/, id: /sejak SMA/ },
