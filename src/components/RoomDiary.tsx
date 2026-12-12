@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeftIcon, ChevronRightIcon, Cross2Icon } from '@radix-ui/react-icons'
 import { fetchDiary } from '../data/diary'
 import { useLang } from '../i18n'
+import { paginateDiary, type DiaryLeaf } from './paginateDiary'
 import './RoomObjectInspect.css'
 import './RoomDiary.css'
 
@@ -22,7 +23,8 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0)
   const [single, setSingle] = useState(() => window.matchMedia('(max-width: 640px)').matches)
   const query = useQuery({ queryKey: ['room-diary'], queryFn: fetchDiary, staleTime: 0 })
-  const pages = query.data?.pages ?? []
+  const [pages, setPages] = useState<DiaryLeaf[]>([])
+  const measuring = useRef<HTMLDivElement>(null)
   const step = single ? 1 : 2
   const start = Math.floor(Math.min(index, Math.max(0, pages.length - 1)) / step) * step
   const previous = start > 0, next = start + step < pages.length
@@ -46,6 +48,20 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
     node?.showModal(); node?.focus({ preventScroll: true })
     return () => { node?.close(); opener?.focus({ preventScroll: true }) }
   }, [])
+  useLayoutEffect(() => {
+    const writing = measuring.current
+    if (!writing || !query.data) return
+    const entries = query.data.pages
+    const update = () => setPages(paginateDiary(entries, writing))
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(writing)
+    document.fonts.addEventListener('loadingdone', update)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', update)
+    }
+  }, [query.data, single])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 640px)')
     const update = () => setSingle(media.matches)
@@ -58,12 +74,6 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])
-  useLayoutEffect(() => {
-    if (phase !== 'closing') return
-    const source = dialog.current?.querySelector('.room-diary__binding .room-diary__writing')
-    const moving = dialog.current?.querySelector('.room-diary__cover-back .room-diary__writing')
-    if (source && moving) moving.scrollTop = source.scrollTop
-  }, [phase])
   useEffect(() => {
     if (reducedMotion) {
       if (closeRequested.current) closeCallback.current()
@@ -81,18 +91,18 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
   }, [phase, reducedMotion])
 
   function renderPage(offset: number, moving = false) {
-            const page = pages[start + offset]
-            return <article key={page?.id ?? `blank-${offset}`} className="room-diary__page" aria-label={`${id ? 'Halaman' : 'Page'} ${start + offset + 1}`}>
-              <div className="room-diary__folio" aria-hidden="true">{page || offset === 0 ? `${id ? 'Halaman' : 'Page'} ${start + offset + 1} ${id ? 'dari' : 'of'} ${Math.max(1, pages.length)}` : ''}</div>
-              <div className="room-diary__writing" tabIndex={!moving && reading ? 0 : -1}>
-                {page ? <>{page.title && <h2>{page.title}</h2>}<p>{page.body}</p></>
-                  : offset === 0 ? <div className="room-diary__notice">
-                    {query.isLoading ? <p role="status">{id ? 'Membuka diary…' : 'Opening diary…'}</p>
-                      : query.isError ? <><p role="alert">{id ? 'Diary belum bisa dimuat.' : 'The diary could not be loaded.'}</p><button disabled={moving || !reading} onClick={() => void query.refetch()}>{id ? 'Coba lagi' : 'Try again'}</button></>
-                      : <p>{id ? 'Halaman-halaman ini belum ditulis.' : 'These pages have not been written yet.'}</p>}
-                  </div> : null}
-              </div>
-            </article>
+    const page = pages[start + offset]
+    return <article key={start + offset} className="room-diary__page" aria-label={`${id ? 'Halaman' : 'Page'} ${start + offset + 1}`}>
+      <div className="room-diary__folio" aria-hidden="true">{page || offset === 0 ? `${id ? 'Halaman' : 'Page'} ${start + offset + 1} ${id ? 'dari' : 'of'} ${Math.max(1, pages.length)}` : ''}</div>
+      <div className="room-diary__writing">
+        {page ? <>{page.title && <h2>{page.title}</h2>}<p>{page.body}</p></>
+          : offset === 0 ? <div className="room-diary__notice">
+            {query.isLoading ? <p role="status">{id ? 'Membuka diary…' : 'Opening diary…'}</p>
+              : query.isError ? <><p role="alert">{id ? 'Diary belum bisa dimuat.' : 'The diary could not be loaded.'}</p><button disabled={moving || !reading} onClick={() => void query.refetch()}>{id ? 'Coba lagi' : 'Try again'}</button></>
+              : <p>{id ? 'Halaman-halaman ini belum ditulis.' : 'These pages have not been written yet.'}</p>}
+          </div> : null}
+      </div>
+    </article>
   }
 
   return <dialog ref={dialog} tabIndex={-1} className="room-inspect room-diary" data-object="diary" data-closing={phase === 'departing'} data-phase={phase}
@@ -109,9 +119,13 @@ export function RoomDiary({ onClose }: { onClose: () => void }) {
       <div className="room-diary__book">
         <button disabled={!reading} className="room-diary__close" aria-label={id ? 'Tutup diary' : 'Close diary'} onClick={dismiss}><Cross2Icon width={14} height={14} /></button>
         <div className="room-diary__binding">
-        <div aria-hidden={!reading} className="room-diary__spread" key={`${start}-${step}`}>
-          {Array.from({ length: step }, (_, offset) => renderPage(offset))}
-        </div>
+          <div aria-hidden={!reading} className="room-diary__spread">
+            {Array.from({ length: step }, (_, offset) => renderPage(offset))}
+            <div className="room-diary__page room-diary__measure" aria-hidden="true">
+              <div className="room-diary__folio" />
+              <div className="room-diary__writing" ref={measuring}><h2 hidden /><p /></div>
+            </div>
+          </div>
         </div>
         <div className="room-diary__cover" aria-hidden="true">
           <div className="room-diary__cover-front"><span>DIARY</span></div>

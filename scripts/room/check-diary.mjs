@@ -5,7 +5,13 @@ const origin = process.env.ROOM_ORIGIN || 'http://127.0.0.1:5175'
 const env = await readFile('.env.local', 'utf8')
 const url = env.match(/^VITE_SUPABASE_URL=(.*)$/m)[1].trim().replace(/^['"]|['"]$/g,'')
 const ref = new URL(url).hostname.split('.')[0]
-let diary = { pages: Array.from({ length: 5 }, (_,i) => ({ id:`page-${i}`, title:`Test page ${i+1}`, body: i === 0 ? '<script>alert(1)</script>\n\nPlain text stays safe.' : `Writing ${i+1}\n\n${'A long diary paragraph. '.repeat(i === 1 ? 400 : 2)}` })) }
+let diary = { pages: Array.from({ length: 5 }, (_,i) => ({
+  id: `page-${i}`,
+  title: `Test page ${i+1}`,
+  body: i === 0
+    ? `<script>alert(1)</script>\n\nPlain text stays safe.\n\n${'A long diary paragraph. '.repeat(160)}\n\n${'🐱‍👤'.repeat(240)}\nEnd of the first entry.`
+    : `Writing ${i+1}\n\nSecond paragraph.`,
+})) }
 let failSave = false, failRead = false
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args:['--enable-unsafe-swiftshader'] })
 const errors=[]
@@ -35,6 +41,43 @@ async function openDiary(page) {
   await page.mouse.click(b.x+b.width/2,b.y+b.height/2)
   await page.locator('.room-diary').waitFor()
 }
+async function checkPagination(page) {
+  const next = page.getByRole('dialog', { name: 'Diary' }).getByRole('button', { name: 'Next page', exact: true })
+  const entries = []
+  let folio = 0
+  let total
+  do {
+    const leaves = await page.locator('.room-diary__spread article').evaluateAll(articles => articles.map(article => {
+      const writing = article.querySelector('.room-diary__writing')
+      return {
+        counter: article.querySelector('.room-diary__folio').textContent,
+        title: writing.querySelector('h2')?.textContent,
+        body: writing.querySelector('p')?.textContent,
+        fits: writing.scrollHeight <= writing.clientHeight,
+        overflow: getComputedStyle(writing).overflowY,
+      }
+    }))
+    for (const leaf of leaves) {
+      if (!leaf.counter) continue
+      total ??= Number(leaf.counter.split(' ').at(-1))
+      assert.equal(leaf.counter, `Page ${++folio} of ${total}`)
+      assert.equal(leaf.fits, true)
+      assert.equal(leaf.overflow, 'clip')
+      if (folio === 2) assert.equal(leaf.title, undefined)
+      if (leaf.title) entries.push({ title: leaf.title, body: '' })
+      entries.at(-1).body += leaf.body
+    }
+    if (await next.isDisabled()) break
+    if (entries.length === 1 && folio <= 2) await next.click()
+    else await page.keyboard.press('ArrowRight')
+  } while (folio < total)
+  assert.ok(total > diary.pages.length)
+  assert.equal(folio, total)
+  assert.deepEqual(entries, diary.pages.map(({ title, body }) => ({ title, body })))
+  assert.equal(await next.isDisabled(), true)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await next.isDisabled(), false)
+}
 try {
   const page=await browser.newPage({viewport:{width:1440,height:1000}})
   await setup(page); await openDiary(page)
@@ -43,13 +86,9 @@ try {
   assert.match(await page.locator('.room-diary__writing').first().innerText(), /<script>/)
   assert.equal(await page.locator('.room-diary script').count(),0)
   assert.equal(await page.locator('.room-diary').getByRole('button',{name:'Previous page',exact:true}).isDisabled(),true)
-  await page.locator('.room-diary').getByRole('button',{name:'Next page',exact:true}).click()
-  await page.getByRole('heading',{name:'Test page 3',exact:true}).waitFor()
-  await page.keyboard.press('ArrowRight')
-  await page.getByRole('heading',{name:'Test page 5',exact:true}).waitFor()
-  assert.equal(await page.locator('.room-diary').getByRole('button',{name:'Next page',exact:true}).isDisabled(),true)
-  await page.keyboard.press('ArrowLeft')
-  await page.getByRole('heading',{name:'Test page 3',exact:true}).waitFor()
+  assert.equal(await page.getByRole('heading',{name:'Test page 1',exact:true}).evaluate(n=>getComputedStyle(n).fontWeight),'700')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await checkPagination(page)
   await page.screenshot({path:'/tmp/room-diary/desktop.png'})
   await page.keyboard.press('Escape')
   await page.locator('.room-diary').waitFor({state:'detached'})
@@ -62,13 +101,12 @@ try {
     await phone.setViewportSize(viewport)
     await phone.waitForTimeout(150)
     assert.ok(await phone.locator('.room-diary').evaluate(n=>n.scrollWidth<=n.clientWidth))
+    assert.ok(await phone.locator('.room-diary__spread article .room-diary__writing').evaluateAll(pages=>pages.every(n=>n.scrollHeight<=n.clientHeight)))
     await phone.screenshot({path:`/tmp/room-diary/${viewport.width}.png`})
   }
   await phone.setViewportSize({width:390,height:844})
-  await phone.locator('.room-diary').getByRole('button',{name:'Next page',exact:true}).click()
-  await phone.getByRole('heading',{name:'Test page 2',exact:true}).waitFor()
-  assert.ok(await phone.locator('.room-diary__writing').evaluate(n=>n.scrollHeight>n.clientHeight))
-  await phone.locator('.room-diary__writing').evaluate(n=>n.scrollTop=n.scrollHeight)
+  await phone.waitForTimeout(150)
+  await checkPagination(phone)
   await phone.getByRole('button',{name:'Close diary',exact:true}).click()
   await phone.locator('.room-diary').waitFor({state:'detached'})
   const savedDiary = diary

@@ -3,16 +3,18 @@
 .room-diary__book { position: relative; width: min(820px, 100%); transform-style: preserve-3d; }
 .room-diary__binding { position: relative; padding: 9px 9px 13px; border: 3px solid #38271d; background: #79583b; box-shadow: inset 0 0 0 3px #a37b51, 0 4px 0 #32251b, 0 14px 28px #2e21164d; }
 .room-diary__binding::before { content: ''; position: absolute; top: 5px; bottom: 6px; left: calc(50% - 6px); width: 12px; background: #66482e; box-shadow: inset 3px 0 #997345, inset -3px 0 #997345; }
-.room-diary__spread { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; transform-origin: center; }
+.room-diary__spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; transform-origin: center; }
 .room-diary__page { isolation: isolate; position: relative; min-width: 0; height: clamp(340px, 68dvh, 560px); display: flex; flex-direction: column; padding: 17px 30px 52px; background: #d1bf99; box-shadow: 0 3px 0 #b29c73, 0 5px 0 #e0d2ae; clip-path: polygon(0 10px,3px 10px,3px 4px,10px 4px,10px 0,100% 0,100% 100%,10px 100%,10px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 10px),0 calc(100% - 10px)); }
 .room-diary__page::before { content: ''; position: absolute; z-index: -1; inset: 3px; background: #fcf8eb; box-shadow: inset 0 0 0 2px #e7ddc4; clip-path: polygon(0 17px,3px 17px,3px 7px,7px 7px,7px 3px,19px 3px,19px 0,100% 0,100% 100%,20px 100%,20px calc(100% - 3px),8px calc(100% - 3px),8px calc(100% - 7px),3px calc(100% - 7px),3px calc(100% - 18px),0 calc(100% - 18px)); }
 .room-diary__page::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: linear-gradient(90deg,transparent,#b19a6d66); pointer-events: none; }
 .room-diary__page:nth-child(2) { clip-path: polygon(0 0,calc(100% - 10px) 0,calc(100% - 10px) 4px,calc(100% - 3px) 4px,calc(100% - 3px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 3px) calc(100% - 10px),calc(100% - 3px) calc(100% - 3px),calc(100% - 10px) calc(100% - 3px),calc(100% - 10px) 100%,0 100%); }
 .room-diary__page:nth-child(2)::before { transform: scaleX(-1); }
 .room-diary__page:nth-child(2)::after { left: 0; right: auto; transform: scaleX(-1); }
-.room-diary__writing { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: #bba785 transparent; font-family: var(--font); font-size: clamp(15px, 1.65vw, 18px); line-height: 1.42; overflow-wrap: anywhere; white-space: pre-wrap; }
-.room-diary__writing h2 { text-shadow: none; color: inherit; font-family: inherit; font-size: 1em; font-weight: 400; line-height: inherit; margin: 0 0 18px; }
+.room-diary__writing { overflow: clip; flex: 1; min-height: 0; font-family: var(--font); font-size: 14px; line-height: 1.48; overflow-wrap: anywhere; white-space: pre-wrap; }
+.room-diary__writing h2 { text-shadow: none; color: inherit; font-family: inherit; font-size: 1em; font-weight: 700; line-height: inherit; margin: 0 0 14px; }
 .room-diary__writing p { margin: 0; }
+.room-diary__measure { position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; visibility: hidden; pointer-events: none; }
+.room-diary__measure .room-diary__writing { overflow: hidden; }
 .room-diary__folio { text-align: center; margin-bottom: 14px; min-height: 20px; font-family: var(--font); font-size: 14px; line-height: 1.4; color: #ac916e; }
 .room-diary__notice { min-height: 100%; display: flex; flex-direction: column; justify-content: center; text-align: center; color: #8b7658; font-size: 14px; }
 .room-diary__notice button { margin: 18px auto; padding: 10px 16px; border: 2px solid #b19c78; background: #eee5ce; color: #483e2d; cursor: pointer; }
@@ -32,7 +34,7 @@
   .room-diary__binding::before { display: none; }
   .room-diary__spread { grid-template-columns: 1fr; }
   .room-diary__page { height: clamp(280px, 76dvh, 650px); padding: 23px 23px 50px; }
-  .room-diary__writing { font-size: 15px; line-height: 1.48; }
+  .room-diary__writing { font-size: 13px; }
   .room-diary__folio { font-size: 12px; margin-bottom: 18px; }
   .room-diary__close { right: 7px; top: 7px; }
 }
@@ -46,7 +48,6 @@
 /* Match the left half of the open binding exactly, including its real page. */
 .room-diary__cover-back { transform: rotateY(180deg); padding: 9px 1px 13px 9px; background: #79583b; border: 3px solid #38271d; box-shadow: inset 0 0 0 3px #a37b51, 0 4px 0 #32251b; }
 .room-diary__cover-back .room-diary__page { height: 100%; }
-.room-diary__cover-back .room-diary__writing { overflow: hidden; }
 .room-diary:not([data-phase="reading"]) .room-diary__navigation,
 .room-diary:not([data-phase="reading"]) .room-diary__close { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
