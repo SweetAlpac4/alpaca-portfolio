@@ -503,7 +503,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const terrain = createRoomTerrain()
     const terrainMesh = uploadMesh(terrain.vertices, new Float32Array(0))
     const objects = ROOM_HOTSPOTS.map(hotspot => {
-      const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry())
+      const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry(), requestDraw)
       resources.push(renderer.dispose)
       return { hotspot, renderer }
     })
@@ -811,6 +811,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       return {
         x: (left + right) / 2, y: (top + bottom) / 2,
         width: Math.max(44, right - left), height: Math.max(44, bottom - top),
+        projectedWidth: right - left, projectedHeight: bottom - top,
         visible: points.every(p => p[2] >= -1 && p[2] <= 1) && right >= 0 && left <= canvas.clientWidth && bottom >= 0 && top <= canvas.clientHeight,
       }
     }
@@ -818,12 +819,16 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       const rect = canvas.getBoundingClientRect()
       const x = event.clientX - rect.left, y = event.clientY - rect.top
       const slop = event.pointerType === 'touch' ? 5 : 0
-      const hits = ROOM_HOTSPOTS.filter(hotspot => {
+      const hits = ROOM_HOTSPOTS.map(hotspot => {
         const bounds = hotspotBounds(hotspot)
-        return bounds.visible && Math.abs(x - bounds.x) <= bounds.width / 2 + slop && Math.abs(y - bounds.y) <= bounds.height / 2 + slop
-      })
-      hits.sort((a,b) => project([...a.anchor], viewProjection)[2] - project([...b.anchor], viewProjection)[2])
-      return hits[0]?.id ?? null
+        const dx = Math.abs(x-bounds.x), dy = Math.abs(y-bounds.y)
+        return { hotspot, bounds, dx, dy, direct: dx <= bounds.projectedWidth/2 && dy <= bounds.projectedHeight/2 }
+      }).filter(hit => hit.bounds.visible && hit.dx <= hit.bounds.width/2+slop && hit.dy <= hit.bounds.height/2+slop)
+      // Actual silhouettes win over expanded touch targets on a crowded mobile desk.
+      hits.sort((a,b) => Number(b.direct)-Number(a.direct) || (a.direct
+        ? project([...a.hotspot.anchor], viewProjection)[2]-project([...b.hotspot.anchor], viewProjection)[2]
+        : Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)))
+      return hits[0]?.hotspot.id ?? null
     }
     function pointerLeave() {
       canvas.style.cursor = ''

@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 const origin = process.env.ROOM_ORIGIN || 'http://127.0.0.1:5175'
 const destination = 'node_modules/.cache/room-bake'
 await mkdir(destination, { recursive: true })
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ['--enable-unsafe-swiftshader'] })
 try {
   const page = await browser.newPage()
   await page.goto(origin)

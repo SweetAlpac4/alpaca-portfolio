@@ -4,8 +4,13 @@ import { chromium } from 'playwright'
 
 const origin = process.env.ROOM_ORIGIN || 'http://127.0.0.1:5175'
 const objectId = process.env.ROOM_OBJECT || 'lavender'
-assert.ok(['lavender', 'terrarium'].includes(objectId))
-const terrarium = objectId === 'terrarium'
+const stories = {
+  lavender: { en: /elementary school/, fallback: /sincere love/, id: /Waktu SD/ },
+  terrarium: { en: /little worlds/, fallback: /make a terrarium/, id: /penebangan liar/ },
+  tea: { en: /since high school/, fallback: /Less Sugar/, id: /sejak SMA/ },
+}
+assert.ok(objectId in stories)
+const story = stories[objectId]
 const output = process.env.ROOM_SCREENSHOTS || `/tmp/room-${objectId}`
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ['--enable-unsafe-swiftshader'] })
@@ -37,7 +42,7 @@ try {
   await page.mouse.up()
   assert.equal(await inspect.count(), 0, 'Dragging an object must not inspect it')
   await tapLavender()
-  assert.match(await page.locator('#room-inspect-story').innerText(), terrarium ? /little worlds/ : /elementary school/)
+  assert.match(await page.locator('#room-inspect-story').innerText(), story.en)
   assert.equal(await inspect.getByRole('button').count(), 0, 'Inspection has no visible buttons')
   assert.equal(await inspect.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor), 'rgba(0, 0, 0, 0)', 'Backdrop stays bright')
   await page.screenshot({ path: `${output}/inspect-desktop.png` })
@@ -77,7 +82,7 @@ try {
   // A lost preview context keeps both the story and click-to-dismiss usable.
   await page.locator('.room-inspect__model canvas').evaluate(canvas => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
   await page.locator('.room-inspect__unavailable').waitFor()
-  assert.match(await page.locator('#room-inspect-story').innerText(), terrarium ? /make a terrarium/ : /sincere love/)
+  assert.match(await page.locator('#room-inspect-story').innerText(), story.fallback)
   await page.locator('#room-inspect-story').click()
   await tapLavender()
   assert.equal(await page.locator('.room-inspect__unavailable').count(), 0, 'Reopening creates a fresh preview')
@@ -115,12 +120,20 @@ try {
     const bounds = await object.boundingBox()
     await phone.touchscreen.tap(bounds.x+bounds.width/2, bounds.y+bounds.height/2)
     await phone.locator(`.room-inspect[data-object="${objectId}"]`).waitFor()
-    assert.match(await phone.locator('#room-inspect-story').innerText(), terrarium ? /penebangan liar/ : /Waktu SD/)
+    assert.match(await phone.locator('#room-inspect-story').innerText(), story.id)
     const layout = await phone.locator('.room-inspect').evaluate(node => ({ width: node.clientWidth, content: node.scrollWidth }))
     assert.ok(layout.content <= layout.width, 'No horizontal overflow')
     await phone.screenshot({ path: `${output}/inspect-${viewport.width}x${viewport.height}.png` })
     await phone.touchscreen.tap(12,12)
     assert.equal(await phone.locator('.personal-room[open]').count(),1)
+    if (objectId === 'tea') {
+      for (const nearby of ['terrarium','lavender']) {
+        const target = await phone.locator(`[data-hotspot="${nearby}"]`).boundingBox()
+        await phone.touchscreen.tap(target.x+target.width/2,target.y+target.height/2)
+        await phone.locator(`.room-inspect[data-object="${nearby}"]`).waitFor()
+        await phone.touchscreen.tap(12,12)
+      }
+    }
     console.log(`Touch checks passed at ${viewport.width}x${viewport.height}`)
   }
   assert.deepEqual(errors, [])

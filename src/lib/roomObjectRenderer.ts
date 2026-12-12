@@ -1,15 +1,24 @@
 type Vec3 = readonly [number, number, number]
-export type RoomObjectGeometry = Float32Array | { opaque: Float32Array; glass: Float32Array }
+export type RoomObjectGeometry = Float32Array | {
+  opaque: Float32Array
+  glass: Float32Array
+  label?: { vertices: Float32Array; uvs: Float32Array; texture: HTMLCanvasElement; ready?: Promise<void> }
+}
 
 /** Small colored-mesh renderer; resources belong to the caller's WebGL context. */
-export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: RoomObjectGeometry) {
+export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: RoomObjectGeometry, onUpdate?: () => void) {
   const opaque = geometry instanceof Float32Array ? geometry : geometry.opaque
   const glass = geometry instanceof Float32Array ? new Float32Array(0) : geometry.glass
-  const vertices = new Float32Array(opaque.length + glass.length)
+  const label = geometry instanceof Float32Array ? undefined : geometry.label
+  const labelVertices = label?.vertices ?? new Float32Array(0)
+  const glassStart = (opaque.length + labelVertices.length) / 9
+  const vertices = new Float32Array(opaque.length + labelVertices.length + glass.length)
   vertices.set(opaque)
-  vertices.set(glass, opaque.length)
+  vertices.set(labelVertices, opaque.length)
+  vertices.set(glass, opaque.length + labelVertices.length)
   const resources: (() => void)[] = []
-  const dispose = () => resources.splice(0).reverse().forEach(release => release())
+  let disposed = false
+  const dispose = () => { disposed = true; resources.splice(0).reverse().forEach(release => release()) }
   try {
     const program = gl.createProgram()
     if (!program) throw new Error('Unable to allocate object shader')
@@ -20,6 +29,7 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
       layout(location=0) in vec3 position;
       layout(location=1) in vec3 normal;
       layout(location=2) in vec3 pigment;
+      layout(location=3) in vec2 uv;
       uniform mat4 viewProjection;
       uniform vec3 origin;
       uniform float scale;
@@ -28,12 +38,14 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
       out vec3 surfaceColor;
       out float localHeight;
       out vec3 worldPosition;
+      out vec2 textureUv;
       void main() {
         float c=cos(angle), s=sin(angle);
         mat3 rotation=mat3(c,0,-s, 0,1,0, s,0,c);
         surfaceNormal=rotation*normal;
         surfaceColor=pigment;
         localHeight=position.y;
+        textureUv=uv;
         worldPosition=origin+rotation*position*scale;
         gl_Position=viewProjection*vec4(worldPosition,1.0);
       }`,
@@ -43,9 +55,12 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
       in vec3 surfaceColor;
       in float localHeight;
       in vec3 worldPosition;
+      in vec2 textureUv;
       uniform float night;
       uniform float glass;
       uniform vec3 eye;
+      uniform sampler2D labelTexture;
+      uniform float textured;
       out vec4 color;
       void main() {
         vec3 normal=normalize(surfaceNormal);
@@ -63,7 +78,8 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
         vec3 light=mix(vec3(.66,.64,.60),vec3(.37,.43,.56),night);
         light+=key*mix(vec3(.42,.38,.32),vec3(.25,.28,.37),night)+fill*.13;
         float contact=mix(.79,1.0,smoothstep(.0,.50,localHeight));
-        color=vec4(surfaceColor*light*contact,1.0);
+        vec3 pigment=textured>.5 ? texture(labelTexture,textureUv).rgb : surfaceColor;
+        color=vec4(pigment*light*contact,1.0);
       }`,
     ]
     for (const [i,type] of [gl.VERTEX_SHADER,gl.FRAGMENT_SHADER].entries()) {
@@ -92,7 +108,37 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
       gl.enableVertexAttribArray(i)
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)
     }
-    const uniforms=Object.fromEntries(['viewProjection','origin','scale','angle','night','glass','eye'].map(name=>[name,gl.getUniformLocation(program,name)]))
+    let labelTexture: WebGLTexture | null = null
+    if (label) {
+      const uvBuffer=gl.createBuffer()
+      labelTexture=gl.createTexture()
+      if (uvBuffer) resources.push(()=>gl.deleteBuffer(uvBuffer))
+      if (labelTexture) resources.push(()=>gl.deleteTexture(labelTexture))
+      if (!uvBuffer || !labelTexture) throw new Error('Unable to allocate object label')
+      const coordinates=new Float32Array(vertices.length/9*2)
+      coordinates.set(label.uvs,opaque.length/9*2)
+      gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER,coordinates,gl.STATIC_DRAW)
+      gl.enableVertexAttribArray(3)
+      gl.vertexAttribPointer(3,2,gl.FLOAT,false,8,0)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D,labelTexture)
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label.texture)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      void label.ready?.then(() => {
+        if (disposed || gl.isContextLost()) return
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D,labelTexture)
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,label.texture)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        onUpdate?.()
+      }).catch(() => { /* The readable green label remains available offline. */ })
+    }
+    const uniforms=Object.fromEntries(['viewProjection','origin','scale','angle','night','glass','eye','textured','labelTexture'].map(name=>[name,gl.getUniformLocation(program,name)]))
     return {
       draw(matrix: Float32Array, origin: Vec3, scale=1, angle=0, night=0, eye: Vec3=[0,2,6], includeGlass=true) {
         gl.useProgram(program)
@@ -103,8 +149,17 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
         gl.uniform1f(uniforms.night,night)
         gl.uniform3fv(uniforms.eye,eye)
         gl.uniform1f(uniforms.glass,0)
+        gl.uniform1f(uniforms.textured,0)
         gl.bindVertexArray(vao)
         gl.drawArrays(gl.TRIANGLES,0,opaque.length/9)
+        if (labelTexture) {
+          gl.activeTexture(gl.TEXTURE0)
+          gl.bindTexture(gl.TEXTURE_2D,labelTexture)
+          gl.uniform1i(uniforms.labelTexture,0)
+          gl.uniform1f(uniforms.textured,1)
+          gl.drawArrays(gl.TRIANGLES,opaque.length/9,labelVertices.length/9)
+          gl.uniform1f(uniforms.textured,0)
+        }
         if (glass.length && includeGlass) {
           gl.uniform1f(uniforms.glass,1)
           gl.enable(gl.BLEND)
@@ -114,7 +169,7 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
           gl.enable(gl.CULL_FACE)
           for (const face of [gl.FRONT,gl.BACK]) {
             gl.cullFace(face)
-            gl.drawArrays(gl.TRIANGLES,opaque.length/9,glass.length/9)
+            gl.drawArrays(gl.TRIANGLES,glassStart,glass.length/9)
           }
           gl.disable(gl.CULL_FACE)
           gl.depthMask(true)

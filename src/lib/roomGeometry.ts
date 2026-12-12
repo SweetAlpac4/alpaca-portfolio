@@ -257,9 +257,6 @@ export function createRoomGeometry() {
   box(2.0, 1.716, -1.97, .045, .02, .045, 'lantern', { emissive: .5 })
   box(.23, 1.75, -2.5, .35, .18, .48, 'bookBlue')
   box(.23, 1.85, -2.5, .29, .025, .43, 'paper')
-  box(2.55, 1.8, -1.97, .23, .28, .23, 'wool')
-  box(2.55, 1.946, -1.97, .16, .015, .16, 'soil')
-  box(2.72, 1.8, -1.97, .09, .15, .10, 'wool')
 
   // Center the chair on the laptop; its back stays below the desk camera.
   box(LAPTOP_BASE.x, .8, -.55, .95, .17, .95, 'timber')

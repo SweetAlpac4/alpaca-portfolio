@@ -44,7 +44,7 @@ export function RoomObjectInspect({ object, onClose }: Props) {
     const gl = element.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
     if (!gl) { setUnavailable(true); return }
     let mesh: ReturnType<typeof createRoomObjectRenderer>
-    try { mesh = createRoomObjectRenderer(gl, object.createGeometry()) }
+    try { mesh = createRoomObjectRenderer(gl, object.createGeometry(), requestDraw) }
     catch { setUnavailable(true); return }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0, previous = 0, angle = -.35, disposed = false
@@ -60,12 +60,13 @@ export function RoomObjectInspect({ object, onClose }: Props) {
       if (!motion.matches && previous) angle += Math.min(now - previous, 50) * Math.PI * 2 / 35000
       previous = now
       // Orthographic studio view, tipped down slightly so the pot and leaves have depth.
-      const aspect = width / height, vertical = Math.max(1.05, .65 / aspect), c = Math.cos(.13), s = Math.sin(.13)
+      const aspect = width / height, vertical = Math.max(object.preview.extent, .65 / aspect), c = Math.cos(.13), s = Math.sin(.13)
+      const center = object.preview.centerY
       const matrix = new Float32Array([
         1/(vertical*aspect),0,0,0,
         0,c/vertical,-s/5,0,
         0,-s/vertical,-c/5,0,
-        0,-.86*c/vertical,.86*s/5,1,
+        0,-center*c/vertical,center*s/5,1,
       ])
       gl.viewport(0,0,width,height)
       gl.clearColor(0,0,0,0)
