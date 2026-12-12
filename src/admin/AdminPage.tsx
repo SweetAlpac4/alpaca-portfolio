@@ -1,3 +1,4 @@
+import { DiaryEditor } from './editors/DiaryEditor'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -18,6 +19,7 @@ type TabId =
   | 'experiences'
   | 'socials'
   | 'settings'
+  | 'diary'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'profile', label: 'Profile' },
@@ -27,6 +29,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'experiences', label: 'Experience' },
   { id: 'socials', label: 'Socials' },
   { id: 'settings', label: 'Settings' },
+  { id: 'diary', label: 'Diary' },
 ]
 
 export function AdminPage() {
@@ -158,6 +161,7 @@ function Login() {
 
 function Dashboard({ email }: { email: string }) {
   const [tab, setTab] = useState<TabId>('profile')
+  const [diaryDirty, setDiaryDirty] = useState(false)
 
   const signOut = async () => {
     await supabase?.auth.signOut()
@@ -183,7 +187,10 @@ function Dashboard({ email }: { email: string }) {
             key={item.id}
             type="button"
             className={`admin-tab${tab === item.id ? ' admin-tab--active' : ''}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              if (item.id !== tab && diaryDirty && !window.confirm('Leave without publishing your diary changes?')) return
+              setTab(item.id)
+            }}
           >
             {item.label}
           </button>
@@ -198,6 +205,7 @@ function Dashboard({ email }: { email: string }) {
         {tab === 'experiences' && <ExperiencesEditor />}
         {tab === 'socials' && <SocialsEditor />}
         {tab === 'settings' && <SettingsEditor />}
+        {tab === 'diary' && <DiaryEditor onDirtyChange={setDiaryDirty} />}
       </main>
     </div>
   )

@@ -86,6 +86,8 @@ returning id;
 11. For lighter certificate cards, apply [achievement thumbnails](supabase/migrations/20261202194402_achievement_thumbnail_urls.sql). It adds the optional `thumbnail_url` column; without it, cards fall back to the full `certificate_url` image.
 12. For The Alpaca Protocol, apply the [discovery migration](supabase/migrations/20261204000000_alpaca_protocol.sql) and enable [anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous). Set `VITE_DISCOVERY_SUPABASE_URL` and `VITE_DISCOVERY_SUPABASE_PUBLISHABLE_KEY` in Ref Manager to this project’s public Supabase credentials. The decoder shows the claim token inside Ref Manager. Deep Dark accepts it once, and the registration UI opens only after the browser has unlocked every achievement.
 
+13. For the room diary, apply [public diary reads](supabase/migrations/20261212160000_room_diary.sql). It grants public read access only to `settings.room_diary`; existing admin-only writes remain unchanged. **This migration has not been applied or verified against the live database in this session.** Until it is applied, visitors cannot read saved diary pages.
+
 Migration `0001` creates the tables, RLS policies, storage policies, and starter content
 (3 projects, 8 skills, 3 experiences, 4 socials). `0002` adds the
 `achievements` table for competition certificates. The access restriction migration limits content
@@ -96,8 +98,9 @@ accessed via URL, including images used in drafts.
 
 - URL: `/admin`
 - Log in with the account created in Supabase Auth.
-- Tabs: Profile, Projects, Achievements, Skills, Experience, Socials, Settings.
+- Tabs: Profile, Projects, Achievements, Skills, Experience, Socials, Settings, Diary.
 - Localized fields have **EN** and **ID** tabs.
+- **Diary** manages ordered pages with optional titles and plain-text writing in any language. Add, remove, or reorder pages, then **Save & publish**. All saved diary pages are public; there are no private draft fields. Limits: 100 pages, 120 characters per title, and 12,000 characters per page. Paragraph breaks are preserved.
 - Set **Profile → Overworld titles** with one title per line. The first title appears
   on load. Click the title to cycle through the list with the Minecraft-style
   enchantment animation. The titles use the same responsive Monocraft size.
@@ -347,12 +350,20 @@ npm run test:games # game logic and save migration (Node 22.12+)
 npm run test:security # security configuration checks
 npm run test:media # bitmap cleanup on success and failures
 npm run test:assets # asset progress, errors, and cancelled loading
+npm run test:room  # baked room asset consistency
+npm run test:diary # diary storage validation and content limits
 ```
 
 
 ## Personal room — session handoff (11 December 2026)
 
-**Favorite tea (12 December):** replaced the desk coffee mug with Teh Pucuk Harum Less Sugar, the owner's emotional support beverage since high school. The owner rejected the initial hand-drawn packaging and supplied `src/assets/room/tea-reference.png`; preserve its white logo and green label, rounded bottle shoulder, waist groove and gold cap. The 3D label samples this supplied reference directly. The bottle uses the shared rotating inspection with EN/ID personal text. Removed the mug's body, coffee and handle, then regenerated and denoised both 96-sample room lightmaps. Build, room asset tests, desktop inspection/rotation/dismissal/fallback/navigation, and all three mobile sizes passed; mobile checks also verify adjacent terrarium and lavender selection. Run `ROOM_OBJECT=tea` with `scripts/room/check-lavender.mjs`.
+**Current room objects (12 December):** lavender, terrarium, a detailed Ship of Theseus miniature, and the diary on the coffee table are interactive. The tea bottle has been removed. The ship uses the shared rotating inspection and EN/ID text explaining the paradox; its personal reason stays casual: “Why do I like it? I just do, haha.” The wooden model includes plank joints, rigging, curved stitched sails, cabin, railings and an anchor. Run `ROOM_OBJECT=ship` with `scripts/room/check-lavender.mjs`.
+
+**Diary reader and editor:** clicking the green diary opens a Minecraft-style book with cream pixel-edged paper, Monocraft text and top page counters, without a caption underneath. Desktop shows two pages; narrow phones show one. Buttons and arrow keys navigate; long text scrolls within a page. The book arrives closed, opens its cover, and closes the cover before shrinking back to the room. The left page travels on the reverse of the cover, preventing a clipped duplicate behind it. Escape during opening queues dismissal; repeated dismissal is ignored. Reduced motion skips these transforms. The close glyph is small and transparent with a 44px target.
+
+**Diary persistence and rollout:** `/admin` → **Diary** writes `settings.room_diary` through the existing admin-protected settings API. The diary starts empty; no sample entries are written to production. Apply the [diary RLS migration](supabase/migrations/20261212160000_room_diary.sql) before expecting public readers to see saved pages. Live migration and live persistence verification remain pending; no Supabase management tool was available in this session.
+
+**Diary validation:** build, diary validation tests and baked-room asset checks pass. `scripts/room/check-diary.mjs` covers reading, pagination, long text, empty state, plain-text safety, dismissal, and admin save failure/retry, creation and ordering with intercepted Supabase responses. `scripts/room/check-diary-motion.mjs` checks desktop/phone lifecycle, early/repeated dismissal, focus restoration, reduced motion, and intermediate opening/closing frames. Browser scripts accept `ROOM_ORIGIN` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; mocked persistence tests do not verify the live database.
 
 **Terrarium added (12 December):** the owner requested a little green world with no humans damaging it or cutting down its trees, and still wants to build a real one someday. A cork-topped glass terrarium now sits beside the laptop, with layered soil, moss, a miniature tree, ferns and stones. It shares lavender's object registry and inspection interaction; glass is rendered separately with transparency and edge reflections. EN/ID stories retain the owner's casual tone. Build, baked room assets, desktop rotation/dismissal/fallback/navigation, and touch checks at 390×844, 320×568 and 844×390 passed. Run `ROOM_OBJECT=terrarium` with `scripts/room/check-lavender.mjs` for the same regression checks.
 

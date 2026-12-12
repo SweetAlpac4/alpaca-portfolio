@@ -1,3 +1,4 @@
+import { RoomDiary } from './RoomDiary'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SunIcon, MoonIcon, ExitIcon, GridIcon } from '@radix-ui/react-icons'
 import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
@@ -213,7 +214,9 @@ export function PersonalRoom({ current, onClose }: Props) {
           </div>
         )}
       </footer>
-      {inspectedObject && <RoomObjectInspect object={inspectedObject} onClose={() => setInspecting(null)} />}
+      {inspectedObject && (inspectedObject.id === 'diary'
+        ? <RoomDiary onClose={() => setInspecting(null)} />
+        : <RoomObjectInspect object={inspectedObject} onClose={() => setInspecting(null)} />)}
     </dialog>
   )
 }

@@ -1,0 +1,128 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronLeftIcon, ChevronRightIcon, Cross2Icon } from '@radix-ui/react-icons'
+import { fetchDiary } from '../data/diary'
+import { useLang } from '../i18n'
+import './RoomObjectInspect.css'
+import './RoomDiary.css'
+
+type DiaryPhase = 'arriving' | 'opening' | 'reading' | 'closing' | 'departing'
+const PHASE_MS = { arriving: 340, opening: 820, closing: 640, departing: 300 }
+
+export function RoomDiary({ onClose }: { onClose: () => void }) {
+  const { lang } = useLang()
+  const id = lang === 'id'
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [phase, setPhase] = useState<DiaryPhase>(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reading' : 'arriving')
+  const closeRequested = useRef(false)
+  const closeCallback = useRef(onClose)
+  closeCallback.current = onClose
+  const reading = phase === 'reading'
+  const [index, setIndex] = useState(0)
+  const [single, setSingle] = useState(() => window.matchMedia('(max-width: 640px)').matches)
+  const query = useQuery({ queryKey: ['room-diary'], queryFn: fetchDiary, staleTime: 0 })
+  const pages = query.data?.pages ?? []
+  const step = single ? 1 : 2
+  const start = Math.floor(Math.min(index, Math.max(0, pages.length - 1)) / step) * step
+  const previous = start > 0, next = start + step < pages.length
+
+  function turnPage(nextIndex: number) {
+    if (!reading) return
+    setIndex(nextIndex)
+    // Keep keyboard navigation working when the clicked arrow becomes disabled.
+    dialog.current?.focus({ preventScroll: true })
+  }
+
+  function dismiss() {
+    if (closeRequested.current) return
+    closeRequested.current = true
+    if (reducedMotion) closeCallback.current()
+    else if (reading) setPhase('closing')
+  }
+  useLayoutEffect(() => {
+    const node = dialog.current
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    node?.showModal(); node?.focus({ preventScroll: true })
+    return () => { node?.close(); opener?.focus({ preventScroll: true }) }
+  }, [])
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 640px)')
+    const update = () => setSingle(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReducedMotion(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  useLayoutEffect(() => {
+    if (phase !== 'closing') return
+    const source = dialog.current?.querySelector('.room-diary__binding .room-diary__writing')
+    const moving = dialog.current?.querySelector('.room-diary__cover-back .room-diary__writing')
+    if (source && moving) moving.scrollTop = source.scrollTop
+  }, [phase])
+  useEffect(() => {
+    if (reducedMotion) {
+      if (closeRequested.current) closeCallback.current()
+      else if (phase !== 'reading') setPhase('reading')
+      return
+    }
+    if (phase === 'reading') return
+    const timeout = window.setTimeout(() => {
+      if (phase === 'arriving') setPhase('opening')
+      else if (phase === 'opening') setPhase(closeRequested.current ? 'closing' : 'reading')
+      else if (phase === 'closing') setPhase('departing')
+      else closeCallback.current()
+    }, PHASE_MS[phase])
+    return () => window.clearTimeout(timeout)
+  }, [phase, reducedMotion])
+
+  function renderPage(offset: number, moving = false) {
+            const page = pages[start + offset]
+            return <article key={page?.id ?? `blank-${offset}`} className="room-diary__page" aria-label={`${id ? 'Halaman' : 'Page'} ${start + offset + 1}`}>
+              <div className="room-diary__folio" aria-hidden="true">{page || offset === 0 ? `${id ? 'Halaman' : 'Page'} ${start + offset + 1} ${id ? 'dari' : 'of'} ${Math.max(1, pages.length)}` : ''}</div>
+              <div className="room-diary__writing" tabIndex={!moving && reading ? 0 : -1}>
+                {page ? <>{page.title && <h2>{page.title}</h2>}<p>{page.body}</p></>
+                  : offset === 0 ? <div className="room-diary__notice">
+                    {query.isLoading ? <p role="status">{id ? 'Membuka diary…' : 'Opening diary…'}</p>
+                      : query.isError ? <><p role="alert">{id ? 'Diary belum bisa dimuat.' : 'The diary could not be loaded.'}</p><button disabled={moving || !reading} onClick={() => void query.refetch()}>{id ? 'Coba lagi' : 'Try again'}</button></>
+                      : <p>{id ? 'Halaman-halaman ini belum ditulis.' : 'These pages have not been written yet.'}</p>}
+                  </div> : null}
+              </div>
+            </article>
+  }
+
+  return <dialog ref={dialog} tabIndex={-1} className="room-inspect room-diary" data-object="diary" data-closing={phase === 'departing'} data-phase={phase}
+    style={Object.fromEntries(Object.entries(PHASE_MS).map(([key,ms]) => [`--diary-${key}-ms`, `${ms}ms`])) as CSSProperties}
+    aria-label="Diary" aria-busy={!reading}
+    onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) dismiss() }}
+    onCancel={e => { e.preventDefault(); e.stopPropagation(); dismiss() }}
+    onKeyDown={e => {
+      e.stopPropagation()
+      if (e.key === 'ArrowRight' && next) { e.preventDefault(); turnPage(start + step) }
+      if (e.key === 'ArrowLeft' && previous) { e.preventDefault(); turnPage(start - step) }
+    }}>
+    <div className="room-diary__stage" onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
+      <div className="room-diary__book">
+        <button disabled={!reading} className="room-diary__close" aria-label={id ? 'Tutup diary' : 'Close diary'} onClick={dismiss}><Cross2Icon width={14} height={14} /></button>
+        <div className="room-diary__binding">
+        <div aria-hidden={!reading} className="room-diary__spread" key={`${start}-${step}`}>
+          {Array.from({ length: step }, (_, offset) => renderPage(offset))}
+        </div>
+        </div>
+        <div className="room-diary__cover" aria-hidden="true">
+          <div className="room-diary__cover-front"><span>DIARY</span></div>
+          <div className="room-diary__cover-back">{!single && renderPage(0, true)}</div>
+        </div>
+        <nav aria-hidden={!reading} className="room-diary__navigation" aria-label={id ? 'Navigasi halaman' : 'Page navigation'}>
+          <button disabled={!reading || !previous} aria-label={id ? 'Halaman sebelumnya' : 'Previous page'} onClick={() => turnPage(start - step)}><ChevronLeftIcon width={24} height={24} /></button>
+          <span className="sr-only" aria-live="polite">{pages.length ? `${start + 1}${step === 2 && start + 1 < pages.length ? `–${start + 2}` : ''} / ${pages.length}` : ' '}</span>
+          <button disabled={!reading || !next} aria-label={id ? 'Halaman selanjutnya' : 'Next page'} onClick={() => turnPage(start + step)}><ChevronRightIcon width={24} height={24} /></button>
+        </nav>
+      </div>
+    </div>
+  </dialog>
+}

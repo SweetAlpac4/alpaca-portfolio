@@ -1,3 +1,4 @@
+import { createDiaryGeometry } from './diaryGeometry'
 import { createShipGeometry } from './shipGeometry'
 import type { TranslationKey } from '../i18n'
 import { createLavenderGeometry } from './lavenderGeometry'
@@ -56,6 +57,13 @@ export const ROOM_HOTSPOTS = [{
   label: 'room_ship_open', title: 'room_ship_title', subtitle: 'room_ship_subtitle',
   paragraphs: ['room_ship_paradox', 'room_ship_twist', 'room_ship_reason'],
   anchor: [2.55, 2.02, -1.97], min: [2.16, 1.65, -2.10], max: [3.02, 2.37, -1.84],
+}, {
+  // Keep the baked book and add a thin, titled diary cover.
+  id: 'diary', createGeometry: createDiaryGeometry,
+  position: [-1.01, .74, 1.86], scale: 1,
+  preview: { centerY: 0, extent: 1 },
+  label: 'room_diary_open', title: 'room_diary_title', subtitle: 'room_diary_title', paragraphs: [],
+  anchor: [-1.01, .79, 1.86], min: [-1.27, .70, 1.665], max: [-.75, .82, 2.055],
 }] as const satisfies readonly HotspotDefinition[]
 
 export type RoomHotspot = typeof ROOM_HOTSPOTS[number]

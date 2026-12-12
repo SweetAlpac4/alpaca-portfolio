@@ -349,3 +349,10 @@
 }
 
 .admin-row-error { flex-basis: 100%; max-width: 38ch; color: #ffb7a8; font-size: .75rem; line-height: 1.5; }
+.diary-editor__fields { border: 0; padding: 0; min-width: 0; }
+.diary-editor { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; margin: 24px 0; }
+.diary-editor__pages { display: flex; flex-direction: column; gap: 6px; max-height: 560px; overflow-y: auto; }
+.diary-editor__pages button { padding: 12px; text-align: left; border: 1px solid #555; background: transparent; color: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.diary-editor__pages button[aria-current="page"] { border-color: #8bc477; background: #243c25; }
+.diary-editor__writing { line-height: 1.8; font-family: inherit; }
+@media (max-width: 640px) { .diary-editor { grid-template-columns: 1fr; } .diary-editor__pages { max-height: 170px; } }

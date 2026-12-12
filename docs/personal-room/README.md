@@ -2,7 +2,7 @@
 
 Historical baseline below; see the [current request tracker](../../README.md#personal-room--session-handoff-11-december-2026) for the latest changes and outstanding verification.
 
-Updated 11 December 2026. The room, first-person laptop, and six minigame destinations are implemented and browser-tested.
+Updated 12 December 2026. The room, first-person laptop, and six minigame destinations are implemented and browser-tested.
 
 Select the **room door icon** or press `M` from the portfolio or a game world. Drag to orbit the room, scroll or pinch to zoom, and use **Sunset** or **Night** to change the light. The laptop stays on with the owner's wallpaper. Click the laptop lid or keyboard, or focus it with Tab and press Enter, to approach the desktop. Open its **Minigames** shortcut to reach the six games. `Esc` steps back through the game, library, desktop and room; it can also cancel the approach.
 
@@ -22,13 +22,13 @@ The owner subsequently supplied the laptop wallpaper. `src/assets/room/laptop-wa
 
 Terrarium (12 December 2026): a cork-topped glass jar sits at the back-right of the desk, beside the laptop. It contains drainage stones, charcoal/soil layers, moss, a branching miniature tree, ferns and rocks. `terrariumGeometry.ts` supplies opaque contents and a separate glass shell; the shared object renderer draws the transparent back/front faces with depth testing and a soft edge reflection, without adding opaque glass to the shadow map. It uses the same inspection, rotation, dismissal, accessibility and reduced-motion behavior as lavender. The owner's EN/ID story explains liking its greenery and miniature world, jokes about having no humans damaging it or cutting down trees, and keeps making a real terrarium as a future wish.
 
-Favorite tea (12 December 2026): the coffee mug beside the laptop is replaced with an inspectable Teh Pucuk Harum Less Sugar bottle. The owner rejected the first hand-drawn label and supplied the exact packaging reference, preserved at `src/assets/room/tea-reference.png`. `teaBottleGeometry.ts` follows its slim silhouette, rounded amber shoulder, pronounced waist groove, gold cap and long green sleeve with a white logo. The curved label samples the right-hand bottle in that reference and compensates for its cylindrical perspective; preserve this artwork instead of reverting to the rejected red logo/cream oval. A readable green/white fallback remains if image decoding fails. The EN/ID story calls it the owner's emotional support beverage and says they have been drinking it since high school. The mug body, coffee and handle were removed from the baked room mesh; both 96-sample lightmaps were regenerated and denoised. Picking prioritizes the projected object bounds over expanded touch areas so nearby desk items remain selectable on phones.
+Ship of Theseus (12 December 2026): the tea bottle has been removed and replaced by a detailed wooden display ship on the desk. It shares lavender's rotating inspection, with EN/ID explanations of replacing every plank and rebuilding another ship from the old material. The personal reason is simply liking the paradox. The model includes individually colored planks and joints, deck railings, cabin windows, anchor, rigging and curved stitched sails.
 
-Owner's remaining ideas: top-three favorite books and music, a personal notebook (favorite color, hobbies, Mayrell/alpaca stories), and a future novel shortcut. These are recorded for later work.
+Owner's remaining ideas: top-three favorite books and music, additional diary content (favorite color, hobbies, Mayrell/alpaca stories), and a future novel shortcut. These are recorded for later work.
 
 Browser verification: `ROOM_ORIGIN=http://127.0.0.1:5175 PLAYWRIGHT_CHROMIUM_EXECUTABLE=/path/to/chromium node scripts/room/check-lavender.mjs`. Screenshots default to `/tmp/room-lavender`.
 Set `ROOM_OBJECT=terrarium` to run the same desktop, mobile, motion, context-loss and navigation checks for the terrarium; its screenshots go to `/tmp/room-terrarium`.
-Set `ROOM_OBJECT=tea` for the bottle, including checks that lavender and terrarium still open correctly at all three phone sizes. Screenshots go to `/tmp/room-tea`.
+Set `ROOM_OBJECT=ship` for the ship inspection. Screenshots go to `/tmp/room-ship`.
 
 Approved diorama (12 December 2026): `roomTerrain.ts` adds a separate grass, soil, and stone base with a stepped outline, small rocks, and flowers. It uses a small procedural material atlas and the renderer's live lighting and shadow map; the room geometry and baked illumination stay unchanged. The overview camera frames the deeper base. Desktop, portrait, landscape, orbit, lighting toggles, and laptop access were checked in Chromium. The pre-diorama checkpoint is `d6b1524` on `main`; the owner approved this diorama for `main` before expanding the landscape.
 
@@ -66,3 +66,23 @@ The original design reference is the owner’s local `reference/voxel-room.html`
 The owner supplied [alpaca-hop-loader-v6.html](../../reference/alpaca-hop-loader-v6.html). Its meadow and alpaca renderer is adapted into `src/lib/alpacaLoader.js`, with React mount/unmount cleanup in `RoomLoader.tsx`. Do not revert to the rejected CSS mountain drafts. Preview at `/scripts/room/loader-preview.html`; run `node scripts/room/check-loader.mjs` against the local Vite server to inspect the animation. The source HTML is preserved for comparison.
 
 Loader runs in `alpacaLoader.worker.js` using OffscreenCanvas when supported, with main-thread fallback. Minimum opening duration is 4.5 seconds by owner request. Static terrain stays uploaded; dynamic alpaca geometry updates separately. StrictMode cleanup deletes resources without forcibly losing a reused context. `check-controls.mjs` covers M entry, focus, 40px controls and the single mode toggle. Browser scripts accept `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium installation.
+
+## Diary
+
+The coffee-table book has a green titled leather cover and an accessible hit target. Clicking it opens a Minecraft-style reader with cream pixel-edged paper, Monocraft text, brown binding, top page counters and bottom corner navigation. There is no caption underneath. Desktop shows two pages; narrow phones show one. Arrow keys and buttons navigate, long text scrolls within a page, and Escape, the close control or backdrop dismisses the book. The close glyph is 14px within a transparent 44px target, with a keyboard-only focus outline.
+
+The diary arrives closed (340 ms), opens its cover (820 ms), and enables reading controls when open. Dismissal closes the cover (640 ms), then shrinks/fades the closed book (300 ms). Escape during arrival/opening queues dismissal; repeated dismissal is ignored. Reduced motion bypasses the staged sequence. The static left half stays hidden throughout folding; the same page is rendered on the reverse of the turning cover. The two surfaces swap only when flat, eliminating clipped strips and duplicated text behind the cover. Closing preserves the page's scroll position on the moving copy.
+
+### Admin and database
+
+**Admin → Diary** edits ordered plain-text pages with optional titles and stable IDs. Add, remove or reorder pages, then **Save & publish**. Edits remain available after a failed save; leaving with unsaved changes prompts before discarding them. Limits are 100 pages, 120 title characters and 12,000 body characters. The owner supplies all entries; no sample data is seeded.
+
+Public reading and admin editing use `settings.room_diary`. Every saved page is public; no private draft fields are stored. Existing admin-claim RLS protects writes. Apply [the diary migration](../../supabase/migrations/20261212160000_room_diary.sql) to allow public reads for this key only. **The live migration and live persistence verification are still pending:** no Supabase management connection was available in this session. Without the migration, saved pages are not visible to public readers.
+
+### Validation
+
+- `npm run build`, `npm run test:diary`, and `npm run test:room` validate the build, stored content shape/limits, and baked assets.
+- `scripts/room/check-diary.mjs` covers desktop, phone and landscape layouts; reading, page bounds, long text, empty state, plain-text safety and dismissal; and mocked admin save failure/retry, create and reorder. It intercepts Supabase responses and does not modify production data.
+- `scripts/room/check-diary-motion.mjs` covers desktop/phone phase ordering, early/repeated dismissal, focus restoration and reduced motion. Six opening poses and three closing poses are captured with mock content to check that no strip of the stationary left page leaks behind the turning cover.
+
+Run browser checks against a local Vite server, setting `ROOM_ORIGIN` (default `http://127.0.0.1:5175`) and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when using an existing Chromium binary. Screenshots go to `/tmp/room-diary` and `/tmp/room-diary-motion`. Browser checks have passed; they do not replace live RLS/persistence verification.
