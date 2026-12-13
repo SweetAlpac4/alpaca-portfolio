@@ -1,10 +1,18 @@
 # Portfolio — A Minecraft Journey
 
-A personal portfolio website with a Minecraft theme. Biome-based scroll snapping, a
-"Loading world" style loading screen, bilingual (EN/ID), and an admin panel to edit
-content without code.
+A Minecraft-themed portfolio with six scroll-snapping sections, a 3D voxel room,
+and six playable minigames. The portfolio supports English and Indonesian and
+includes an admin panel for managing content.
 
-[Live portfolio](https://www.alpaca.web.id/) · [Minigames](#minigames) · [Achievement Book](#achievement-book) · [Run locally](#running-locally) · [Deployment](#deploy)
+[Live portfolio](https://www.alpaca.web.id/) · [Screenshots](#screenshots) · [Personal room](#personal-room) · [Minigames](#minigames) · [Achievement Book](#achievement-book) · [Run locally](#running-locally) · [Deployment](#deploy)
+
+## Screenshots
+
+| Nabil’s room at sunset | Nabil’s room at night |
+| --- | --- |
+| ![Voxel room on a grassy base under a pastel sunset sky](docs/screenshots/personal-room.webp) | ![Voxel room lit by warm lamps beneath the Milky Way](docs/screenshots/personal-room-night.webp) |
+| **Laptop minigame library** | **Room Jukebox** |
+| ![Six minigames listed on the laptop screen](docs/screenshots/room-laptop.webp) | ![Jukebox showing five music discs, listening notes, and playback controls](docs/screenshots/room-jukebox.webp) |
 
 ## Sections
 
@@ -139,16 +147,22 @@ public/
 ├── img/biomes/     # AVIF + WebP backgrounds (1280/1920/2560)
 └── audio/          # music (tracked in Git)
 
-docs/screenshots/   # gameplay and Achievement Book screenshots
+docs/screenshots/   # room, gameplay, and Achievement Book screenshots
 ```
+
+## Personal room
+
+Select the **room door icon** at the top of the portfolio or press `M`. Drag to look around, scroll or pinch to zoom, and use the sun or moon button to switch the lighting.
+
+- **Laptop** opens a desktop with a **Minigames** shortcut. All six games play inside the laptop screen. The game library also works on devices without WebGL 2.
+- **Jukebox** opens from the speaker on the right wall. Browse five tracks and Nabil’s notes, play a song, or choose **Set as room music** to save the selection in this browser and keep listening with the panel closed.
+- **Room objects** open close-ups of the lavender, terrarium, and Ship of Theseus model. The green diary on the coffee table opens a paginated book of published entries.
+
+Use `Tab` and `Enter` to open the laptop or interact with objects. See the [personal room documentation](docs/personal-room/README.md) for implementation details.
 
 ## Minigames
 
-![Nabil’s voxel room at sunset, with the laptop on the desk beside the window](docs/screenshots/personal-room.webp)
-
-Select the **room door icon** at the top of the portfolio, or press `M`, to enter Nabil’s voxel room. Drag to look around, scroll or pinch to zoom, and switch between sunset and night. Tap the laptop to sit at the desk; it is also reachable with Tab and Enter. Pick one of the six games to play directly inside the laptop screen. The laptop library also works on devices without WebGL 2.
-
-You can reopen the room from a game world to choose another destination. `Esc` steps back from the laptop to the room, closes the room, or exits an open game. **Back to portfolio** returns you to the section you left. The hotbar, arrow keys, and `1`–`6` move between portfolio sections. See the [personal room handoff](docs/personal-room/README.md) for implementation and verification details.
+Open **Minigames** on the laptop and choose a destination. You can reopen the room from a game world to pick another destination. `Esc` exits the current game or steps back through the laptop and room. **Back to portfolio** returns you to the section you left. The hotbar, arrow keys, and `1`–`6` move between portfolio sections.
 
 | Destination | Minigame | Phone controls |
 | --- | --- | --- |
