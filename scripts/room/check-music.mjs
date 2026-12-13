@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args:['--enable-unsafe-swiftshader']})
+const page = await browser.newPage({viewport:{width:1440,height:1000}})
+page.setDefaultTimeout(30000)
+const errors=[]
+page.on('pageerror',e=>errors.push(e.message))
+try {
+  await page.goto('http://127.0.0.1:5175')
+  await page.getByRole('button',{name:/^(Click to Play|Tap to play)$/}).click()
+  await page.getByRole('button',{name:"Nabil's room",exact:true}).click()
+  await page.locator('.personal-room[data-status="ready"]').waitFor({timeout:30000})
+  await page.screenshot({path:'/tmp/room-jukebox.png'})
+  const hotspot=page.locator('[data-hotspot="music"]')
+  const b=await hotspot.boundingBox()
+  await page.mouse.click(b.x+b.width/2,b.y+b.height/2)
+  await page.locator('.room-music').waitFor()
+  assert.equal(await page.locator('.room-music__list button').count(),5)
+  await page.screenshot({path:'/tmp/room-music-desktop.png'})
+  const initialBounds = await page.locator('.room-music').boundingBox()
+  const initialPlayer = await page.locator('.room-music__player').boundingBox()
+  for(let i=0;i<5;i++) {
+    console.log(`Checking track ${i+1}`)
+    await page.locator('.room-music__list button').nth(i).click()
+    assert.deepEqual(await page.locator('.room-music').boundingBox(), initialBounds)
+    assert.deepEqual(await page.locator('.room-music__player').boundingBox(), initialPlayer)
+    await page.getByRole('button',{name:'Play this song',exact:true}).click()
+    await page.waitForFunction(()=>{const a=document.querySelector('.personal-room audio');return a && !a.paused && a.currentTime>0 && a.duration>0})
+    assert.match(await page.locator('.room-music__player').innerText(),/Playing/)
+    await page.getByRole('button',{name:'Pause',exact:true}).click()
+  }
+  await page.locator('.room-music__list button').nth(3).click()
+  assert.match(await page.locator('.room-music__artist').innerText(),/Laufey$/)
+  await page.getByRole('button',{name:'Set as room music'}).click()
+  assert.equal(await page.evaluate(()=>localStorage.getItem('portfolio-room-song')),'too-little-too-late')
+  await page.keyboard.press('Escape')
+  await page.locator('.room-music').waitFor({state:'detached'})
+  assert.ok(await page.locator('.personal-room audio').evaluate(a=>!a.paused))
+  assert.ok(await hotspot.evaluate(n=>n===document.activeElement))
+  await page.keyboard.press('Enter')
+  await page.locator('.room-music').waitFor()
+  for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390}]) {
+    await page.setViewportSize(viewport)
+    assert.ok(await page.locator('.room-music').evaluate(n=>n.scrollWidth<=n.clientWidth))
+    await page.screenshot({path:`/tmp/room-music-${viewport.width}.png`})
+  }
+  await page.getByRole('button',{name:'Close music'}).click()
+  await page.keyboard.press('Escape')
+  await page.locator('.personal-room').waitFor({state:'detached'})
+  assert.deepEqual(errors,[])
+  console.log('Passed: speaker click, five playable tracks, pause, background persistence, Escape/focus, mobile widths, room exit, no page errors.')
+} catch(error) { console.log(await page.locator('.room-music__player').innerText().catch(()=>'')); console.log(await page.locator('.personal-room audio').evaluate(a=>({src:a.src,paused:a.paused,time:a.currentTime,duration:a.duration,error:a.error?.message})).catch(()=>null)); throw error } finally { await browser.close() }

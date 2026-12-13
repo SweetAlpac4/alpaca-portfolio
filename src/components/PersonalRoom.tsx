@@ -1,3 +1,4 @@
+import { RoomMusic } from './RoomMusic'
 import { RoomDiary } from './RoomDiary'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SunIcon, MoonIcon, ExitIcon, GridIcon } from '@radix-ui/react-icons'
@@ -214,7 +215,8 @@ export function PersonalRoom({ current, onClose }: Props) {
           </div>
         )}
       </footer>
-      {inspectedObject && (inspectedObject.id === 'diary'
+      <RoomMusic open={inspecting === 'music'} onClose={() => setInspecting(null)} gameActive={playing} />
+      {inspectedObject && inspectedObject.id !== 'music' && (inspectedObject.id === 'diary'
         ? <RoomDiary onClose={() => setInspecting(null)} />
         : <RoomObjectInspect object={inspectedObject} onClose={() => setInspecting(null)} />)}
     </dialog>

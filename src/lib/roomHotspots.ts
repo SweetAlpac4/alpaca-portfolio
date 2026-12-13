@@ -1,3 +1,4 @@
+import { createSpeakerGeometry } from './speakerGeometry'
 import { createDiaryGeometry } from './diaryGeometry'
 import { createShipGeometry } from './shipGeometry'
 import type { TranslationKey } from '../i18n'
@@ -25,6 +26,12 @@ type HotspotDefinition = {
 }
 
 export const ROOM_HOTSPOTS = [{
+  id: 'music', createGeometry: createSpeakerGeometry,
+  position: [.23, 1.65, -2.5], scale: 1,
+  preview: { centerY: .2, extent: .5 },
+  label: 'room_music_open', title: 'room_music_title', subtitle: 'room_music_title', paragraphs: [],
+  anchor: [.23, 1.9, -2.5], min: [-.06, 1.65, -2.79], max: [.52, 2.23, -2.21],
+}, {
   id: 'lavender',
   createGeometry: createLavenderGeometry,
   position: LAVENDER_POSITION,

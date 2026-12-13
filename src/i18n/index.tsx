@@ -18,6 +18,8 @@ const en = {
   nav_credits: 'Credits',
 
   minigames: 'Minigames',
+  room_music_open: 'Open my music',
+  room_music_title: 'On repeat',
   room_title: "Nabil's room",
   room_loading: 'Opening the room…',
   room_lavender_open: 'Take a closer look at the lavender',
@@ -403,6 +405,8 @@ const id: Record<keyof typeof en, string> = {
   nav_credits: 'Credits',
 
   minigames: 'Minigame',
+  room_music_open: 'Buka musikku',
+  room_music_title: 'On repeat',
   room_title: 'Nabil\'s room',
   room_loading: 'Membuka kamar…',
   room_lavender_open: 'Lihat lavender lebih dekat',
