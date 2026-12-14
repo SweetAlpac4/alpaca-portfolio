@@ -79,6 +79,20 @@ export async function saveSetting(key: string, value: unknown): Promise<void> {
   if (error) throw error
 }
 
+type DiscoveryApplication = { player_id: string; display_name: string; submitted_at: string }
+
+export async function fetchDiscoveryReviewQueue(): Promise<DiscoveryApplication[]> {
+  const { data, error } = await client().rpc('discovery_review_queue')
+  if (error) throw error
+  return data ?? []
+}
+
+export async function reviewDiscoveryApplication(applicant: string, approve: boolean): Promise<number> {
+  const { data, error } = await client().rpc('review_discovery_application', { applicant, approve })
+  if (error) throw error
+  return data
+}
+
 export async function uploadImage(file: File, folder: string): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('File must be an image')

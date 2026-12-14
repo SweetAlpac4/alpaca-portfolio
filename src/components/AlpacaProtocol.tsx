@@ -8,7 +8,7 @@ export function DiscoveryRegistration({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [ticket, setTicket] = useState<number>()
+  const [result, setResult] = useState<number>()
 
   useEffect(() => {
     const element = dialog.current
@@ -22,8 +22,9 @@ export function DiscoveryRegistration({ onClose }: { onClose: () => void }) {
     setError('')
     setBusy(true)
     try {
-      setTicket(await redeemDiscoveryClaim(String(fields.get('token')), String(fields.get('name'))))
-      void queryClient.invalidateQueries({ queryKey: DISCOVERY_HALL_QUERY_KEY })
+      const decision = await redeemDiscoveryClaim(String(fields.get('token')), String(fields.get('name')))
+      setResult(decision)
+      if (decision > 0) void queryClient.invalidateQueries({ queryKey: DISCOVERY_HALL_QUERY_KEY })
     } catch (problem) {
       setError(discoveryError(problem))
     } finally {
@@ -44,8 +45,12 @@ export function DiscoveryRegistration({ onClose }: { onClose: () => void }) {
         <p className="protocol__mark">Deep Dark</p>
         <h2 id="discovery-registration">Discovery Tickets</h2>
         <p className="protocol__caption">Limited edition · 10 tickets</p>
-        {ticket ? (
-          <p className="protocol__receipt" role="status">Ticket {String(ticket).padStart(2, '0')} / 10<br />Your name now echoes in the Hall of Discovery.</p>
+        {result !== undefined ? (
+          <p className="protocol__receipt" role="status">
+            {result > 0 ? <>Ticket {String(result).padStart(2, '0')} / 10<br />Your name now echoes in the Hall of Discovery.</>
+              : result === 0 ? <>Application pending review.<br />Use the same claim token to check its status later.</>
+              : 'This application was declined.'}
+          </p>
         ) : (
           <form onSubmit={register}>
             <label>Claim token
@@ -54,8 +59,8 @@ export function DiscoveryRegistration({ onClose }: { onClose: () => void }) {
             <label>Display name
               <input name="name" required />
             </label>
-            <p className="protocol__caption">This name will appear in the credits.</p>
-            <button disabled={busy}>{busy ? 'Listening…' : 'Seal the record'}</button>
+            <p className="protocol__caption">Approved names appear in the credits.</p>
+            <button disabled={busy}>{busy ? 'Listening…' : 'Submit or check application'}</button>
             {error && <p className="protocol__error" role="alert">{error}</p>}
           </form>
         )}

@@ -9,6 +9,7 @@ import { SkillsEditor } from './editors/SkillsEditor'
 import { ExperiencesEditor } from './editors/ExperiencesEditor'
 import { SocialsEditor } from './editors/SocialsEditor'
 import { SettingsEditor } from './editors/SettingsEditor'
+import { DiscoveryReview } from './editors/DiscoveryReview'
 import '../styles/admin.css'
 
 type TabId =
@@ -20,6 +21,7 @@ type TabId =
   | 'socials'
   | 'settings'
   | 'diary'
+  | 'discovery'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'profile', label: 'Profile' },
@@ -30,6 +32,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'socials', label: 'Socials' },
   { id: 'settings', label: 'Settings' },
   { id: 'diary', label: 'Diary' },
+  { id: 'discovery', label: 'Discovery' },
 ]
 
 export function AdminPage() {
@@ -206,6 +209,7 @@ function Dashboard({ email }: { email: string }) {
         {tab === 'socials' && <SocialsEditor />}
         {tab === 'settings' && <SettingsEditor />}
         {tab === 'diary' && <DiaryEditor onDirtyChange={setDiaryDirty} />}
+        {tab === 'discovery' && <DiscoveryReview />}
       </main>
     </div>
   )

@@ -96,7 +96,7 @@ returning id;
 9. Apply the [access restriction migration](supabase/migrations/20261126050913_restrict_portfolio_access.sql) in the SQL Editor. Then deploy the matching frontend. For login protection, check Supabase Auth rate limits and enable leaked password rejection if it is available on the project plan.
 10. Before deploying the updated admin, apply [atomic admin reorder](supabase/migrations/20261129033231_atomic_admin_reorder.sql). Reordering uses one admin-only RPC transaction and rejects stale lists. Without this migration, reorder shows an error and leaves the rows unchanged.
 11. For lighter certificate cards, apply [achievement thumbnails](supabase/migrations/20261202194402_achievement_thumbnail_urls.sql). It adds the optional `thumbnail_url` column; without it, cards fall back to the full `certificate_url` image.
-12. For The Alpaca Protocol, apply the [discovery migration](supabase/migrations/20261204000000_alpaca_protocol.sql) and enable [anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous). Set `VITE_DISCOVERY_SUPABASE_URL` and `VITE_DISCOVERY_SUPABASE_PUBLISHABLE_KEY` in Ref Manager to this project’s public Supabase credentials. The decoder shows the claim token inside Ref Manager. Deep Dark accepts it once, and the registration UI opens only after the browser has unlocked every achievement.
+12. For The Alpaca Protocol, apply the [discovery migration](supabase/migrations/20261204000000_alpaca_protocol.sql) and [discovery moderation migration](supabase/migrations/20261214210000_moderate_discovery.sql), then enable [anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous). Set `VITE_DISCOVERY_SUPABASE_URL` and `VITE_DISCOVERY_SUPABASE_PUBLISHABLE_KEY` in Ref Manager to this project’s public Supabase credentials. The decoder shows the claim token in Ref Manager. Deep Dark opens after the browser unlocks every achievement. There, participants submit a name for review and can check the decision using the same token. Only an approval under **Admin → Discovery** assigns one of the ten Hall tickets and publishes the name.
 
 13. For the room diary, apply [public diary reads](supabase/migrations/20261212160000_room_diary.sql). It grants public read access only to `settings.room_diary`; existing admin-only writes remain unchanged. **This migration has not been applied or verified against the live database in this session.** Until it is applied, visitors cannot read saved diary pages.
 
@@ -110,7 +110,7 @@ accessed via URL, including images used in drafts.
 
 - URL: `/admin`
 - Log in with the account created in Supabase Auth.
-- Tabs: Profile, Projects, Achievements, Skills, Experience, Socials, Settings, Diary.
+- Tabs: Profile, Projects, Achievements, Skills, Experience, Socials, Settings, Diary, Discovery.
 - Localized fields have **EN** and **ID** tabs.
 - **Diary** manages ordered pages with optional titles and plain-text writing in any language. Add, remove, or reorder pages, then **Save & publish**. All saved diary pages are public; there are no private draft fields. Limits: 100 pages, 120 characters per title, and 12,000 characters per page. Paragraph breaks are preserved.
 - Set **Profile → Overworld titles** with one title per line. The first title appears

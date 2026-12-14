@@ -22,7 +22,10 @@ export async function redeemDiscoveryClaim(value: string, name: string) {
   if (!supabase) throw new Error('The discovery registry is offline.')
   const { data, error } = await supabase.rpc('redeem_discovery_claim', { claim_token, requested_name })
   if (error) throw error
-  return data as number
+  if (typeof data !== 'number' || !Number.isInteger(data) || data < -1 || data > 10) {
+    throw new Error('The discovery registry returned an invalid status.')
+  }
+  return data
 }
 
 export async function getDiscoveryHall(): Promise<HallEntry[]> {
