@@ -57,6 +57,7 @@ function MayreelSprite({ demo, playing, working }: { demo: boolean; playing: boo
 async function loadSpotify(signal: AbortSignal) {
   const response = await fetch('/api/jukebox', { signal })
   if (response.status === 204) return null
+  if (response.status === 503) return undefined
   if (!response.ok) throw new Error('Spotify status unavailable')
   const data: unknown = await response.json()
   return isTrack(data) ? data : undefined

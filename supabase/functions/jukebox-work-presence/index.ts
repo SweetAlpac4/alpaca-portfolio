@@ -1,7 +1,10 @@
 import { timingSafeEqual } from 'node:crypto'
+import { runRedisCommand } from '../_shared/jukebox-redis.js'
 
 const ttl = 35_000
+const key = 'jukebox:work:active-until'
 const encoder = new TextEncoder()
+let cachedRead: { expiresAt: number; activeUntil: Promise<number> } | undefined
 
 Deno.serve(async request => {
   const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
@@ -19,32 +22,31 @@ Deno.serve(async request => {
     }
   }
 
-  const project = Deno.env.get('SUPABASE_URL')
-  const databaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!project || !databaseKey) return new Response(null, { status: 503, headers })
-
-  const endpoint = new URL('/rest/v1/jukebox_work_presence', project)
-  endpoint.searchParams.set('singleton', 'eq.true')
-  const databaseHeaders = { apikey: databaseKey, Authorization: `Bearer ${databaseKey}` }
+  const redisUrl = Deno.env.get('UPSTASH_REDIS_REST_URL')?.trim()
+  const redisToken = Deno.env.get(method === 'GET'
+    ? 'UPSTASH_REDIS_REST_READ_ONLY_TOKEN'
+    : 'UPSTASH_REDIS_REST_TOKEN')?.trim()
+  if (!redisUrl || !redisToken) return new Response(null, { status: 503, headers })
 
   try {
     if (method === 'GET') {
-      endpoint.searchParams.set('select', 'singleton')
-      endpoint.searchParams.set('active_until', `gt.${new Date().toISOString()}`)
-      const response = await fetch(endpoint, { headers: databaseHeaders, signal: AbortSignal.timeout(4_000) })
-      if (!response.ok) return new Response(null, { status: 502, headers })
-      const rows = await response.json()
-      return Response.json({ working: Array.isArray(rows) && rows.length !== 0 }, { headers })
+      if (!cachedRead || cachedRead.expiresAt <= Date.now()) {
+        cachedRead = {
+          expiresAt: Date.now() + 2_000,
+          activeUntil: runRedisCommand(redisUrl, redisToken, 'GET', key).then(Number),
+        }
+      }
+      const activeUntil = await cachedRead.activeUntil
+      return Response.json({ working: activeUntil > Date.now() }, { headers })
     }
 
-    const activeUntil = new Date(Date.now() + (method === 'PUT' ? ttl : 0)).toISOString()
-    const response = await fetch(endpoint, {
-      method: 'PATCH',
-      headers: { ...databaseHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ active_until: activeUntil }),
-      signal: AbortSignal.timeout(4_000),
-    })
-    return new Response(null, { status: response.ok ? 204 : 502, headers })
+    if (method === 'PUT') {
+      await runRedisCommand(redisUrl, redisToken, 'SET', key, String(Date.now() + ttl), 'PX', ttl)
+    } else {
+      await runRedisCommand(redisUrl, redisToken, 'DEL', key)
+    }
+    cachedRead = undefined
+    return new Response(null, { status: 204, headers })
   } catch {
     return new Response(null, { status: 502, headers })
   }
