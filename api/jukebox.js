@@ -97,8 +97,8 @@ export default async function handler(req, res) {
   const clientId = process.env.SPOTIFY_CLIENT_ID?.trim()
   const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN?.trim()
   if (!clientId || !refreshToken) return res.status(404).end()
-  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim()
-  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.KV_REST_API_URL?.trim()
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || process.env.KV_REST_API_TOKEN?.trim()
   if (!redisUrl || !redisToken) return res.status(502).end()
 
   if (!(cachedStatus?.expiresAt > Date.now())) {
