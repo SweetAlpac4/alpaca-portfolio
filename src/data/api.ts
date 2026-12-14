@@ -1,6 +1,7 @@
 import { contentUrl } from '../lib/contentUrl'
 import { useQuery } from '@tanstack/react-query'
-import { supabase } from '../lib/supabase'
+import { publishedMediaUrl } from '../lib/mediaUrl'
+import { supabase, supabaseUrl } from '../lib/supabase'
 import { fallbackContent } from './fallback'
 import { readOverworldRoles } from './profileRoles'
 import {
@@ -45,7 +46,7 @@ function toProfile(row: Row): Profile {
     bio: loc(row.bio),
     location: loc(row.location),
     email: str(row.email),
-    avatar_url: contentUrl(row.avatar_url),
+    avatar_url: publishedMediaUrl(row.avatar_url, supabaseUrl),
     resume_url: contentUrl(row.resume_url),
   }
 }
@@ -57,7 +58,7 @@ function toProject(row: Row): Project {
     title: loc(row.title),
     description: loc(row.description),
     tech: arr(row.tech),
-    image_url: contentUrl(row.image_url),
+    image_url: publishedMediaUrl(row.image_url, supabaseUrl),
     demo_url: contentUrl(row.demo_url),
     repo_url: contentUrl(row.repo_url),
     year: (row.year as string | null) ?? null,
@@ -74,8 +75,8 @@ function toAchievement(row: Row): Achievement {
     issuer: str(row.issuer),
     description: loc(row.description),
     year: (row.year as string | null) ?? null,
-    certificate_url: contentUrl(row.certificate_url),
-    thumbnail_url: contentUrl(row.thumbnail_url),
+    certificate_url: publishedMediaUrl(row.certificate_url, supabaseUrl),
+    thumbnail_url: publishedMediaUrl(row.thumbnail_url, supabaseUrl),
     link_url: contentUrl(row.link_url),
     published: bool(row.published, true),
     sort_order: num(row.sort_order),
@@ -102,7 +103,7 @@ function toExperience(row: Row): Experience {
     role: loc(row.role),
     period: str(row.period),
     description: loc(row.description),
-    logo_url: contentUrl(row.logo_url),
+    logo_url: publishedMediaUrl(row.logo_url, supabaseUrl),
     sort_order: num(row.sort_order),
   }
 }

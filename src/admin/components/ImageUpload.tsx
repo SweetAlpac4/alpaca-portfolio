@@ -1,5 +1,7 @@
 import { contentUrl } from '../../lib/contentUrl'
-import { useState } from 'react'
+import { mediaObjectPath } from '../../lib/mediaUrl'
+import { MEDIA_BUCKET, supabase, supabaseUrl } from '../../lib/supabase'
+import { useEffect, useState } from 'react'
 import { uploadImage } from '../api'
 
 type Props = {
@@ -12,8 +14,33 @@ type Props = {
 export function ImageUpload({ label, value, folder, onChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [download, setDownload] = useState<{ path: string; url: string | null }>()
 
-  const preview = contentUrl(value)
+  const path = mediaObjectPath(value, supabaseUrl)
+  const preview = path ? (download?.path === path ? download.url : null) : contentUrl(value)
+
+  useEffect(() => {
+    if (!path || !supabase) return
+    const controller = new AbortController()
+    let objectUrl: string | undefined
+    setDownload(undefined)
+
+    void supabase.storage.from(MEDIA_BUCKET).download(path, {}, { signal: controller.signal, cache: 'no-store' })
+      .then(({ data, error }) => {
+        if (controller.signal.aborted) return
+        if (error) throw error
+        objectUrl = URL.createObjectURL(data)
+        setDownload({ path, url: objectUrl })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDownload({ path, url: null })
+      })
+
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [path])
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -40,7 +67,9 @@ export function ImageUpload({ label, value, folder, onChange }: Props) {
         {preview ? (
           <img className="image-upload__preview" src={preview} alt="" />
         ) : (
-          <div className="image-upload__empty">No image yet</div>
+          <div className="image-upload__empty">
+            {path ? (download?.path === path ? 'Preview unavailable' : 'Loading preview…') : 'No image yet'}
+          </div>
         )}
 
         <div className="image-upload__controls">

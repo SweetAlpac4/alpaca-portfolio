@@ -81,7 +81,7 @@ Run `node --test tests/jukebox.test.js tests/jukebox-work-presence.test.js` for 
 2. **Settings → API**: note the Project URL + anon/publishable key.
 3. **Authentication → Sign In / Providers → Email**: disable **Enable Sign Ups**.
 4. **Authentication → Users → Add user**: create an admin, check **Auto Confirm User**.
-5. **Storage → New bucket**: name it `media`, set it to **Public**.
+5. **Storage → New bucket**: name it `media` and keep it private.
 6. **SQL Editor** → paste the contents of `supabase/migrations/0001_init.sql` → **Run**.
 7. Run `supabase/migrations/0002_achievements.sql` if it has not been applied yet.
 8. From the SQL Editor, assign admin based on the **User UID** you verified in Authentication. Replace the placeholder with your account's UUID, make sure exactly one row is updated, then sign out and sign in again so the token refreshes.
@@ -100,11 +100,12 @@ returning id;
 
 13. For the room diary, apply [public diary reads](supabase/migrations/20261212160000_room_diary.sql). It grants public read access only to `settings.room_diary`; existing admin-only writes remain unchanged. **This migration has not been applied or verified against the live database in this session.** Until it is applied, visitors cannot read saved diary pages.
 
+14. Deploy the `portfolio-media` Edge Function with `--no-verify-jwt`, deploy the matching frontend, then apply the [private media migration](supabase/migrations/20261214220000_private_portfolio_media.sql). Public image downloads require a current reference from published content. Admins can preview draft uploads. The migration recognizes existing media URLs from this portfolio's Supabase project. If migrating a different project with existing media URLs, update the legacy origin in the policy before applying it.
+
 Migration `0001` creates the tables, RLS policies, storage policies, and starter content
 (3 projects, 8 skills, 3 experiences, 4 socials). `0002` adds the
 `achievements` table for competition certificates. The access restriction migration limits content
-changes, draft reads, and media uploads to the admin. Files in the public bucket can be
-accessed via URL, including images used in drafts.
+changes, draft reads, and media uploads to the admin. Draft images and unreferenced uploads stay in private storage.
 
 ## Admin
 

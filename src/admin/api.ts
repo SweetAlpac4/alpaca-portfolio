@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { compressImage } from '../lib/imageCompression'
+import { mediaReference } from '../lib/mediaUrl'
 import { MEDIA_BUCKET, supabase } from '../lib/supabase'
 
 export type AdminRow = Record<string, unknown>
@@ -104,10 +105,9 @@ export async function uploadImage(file: File, folder: string): Promise<string> {
   const path = `${folder}/${crypto.randomUUID()}.webp`
   const { error } = await client()
     .storage.from(MEDIA_BUCKET)
-    .upload(path, blob, { contentType: 'image/webp', upsert: false })
+    .upload(path, blob, { contentType: 'image/webp', cacheControl: '0', upsert: false })
   if (error) throw error
-  const { data } = client().storage.from(MEDIA_BUCKET).getPublicUrl(path)
-  return data.publicUrl
+  return mediaReference(path)
 }
 
 export function useEntity(table: string, order: string | null = 'sort_order') {
