@@ -1,55 +1,22 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createReadStream } from 'node:fs'
-import { mkdir, readFile, stat } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { cpus } from 'node:os'
-import { extname, join, resolve, sep } from 'node:path'
+import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { chromium } from 'playwright'
+import { serve } from './serve.mjs'
 
 const [directory, output, repetitions = '3'] = process.argv.slice(2)
 assert(directory && output && /^[1-9]\d*$/.test(repetitions),
   'Usage: node scripts/perf/benchmark.mjs BUILD_DIRECTORY OUTPUT_DIRECTORY [RUNS]')
-const root = resolve(directory)
 await mkdir(output, { recursive: true })
-const mime = {
-  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
-  '.png': 'image/png', '.avif': 'image/avif', '.webp': 'image/webp', '.jpg': 'image/jpeg',
-  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.svg': 'image/svg+xml', '.json': 'application/json',
-}
-
-const server = createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname
-  if (path === '/api/jukebox') {
-    response.writeHead(200, { 'Content-Type': 'application/json' }).end('{"state":"idle"}')
-    return
-  }
-  let file = resolve(root, '.' + decodeURIComponent(path))
-  if (file === root) file = join(root, 'index.html')
-  try {
-    if (!file.startsWith(root + sep)) throw Error('Invalid path')
-    const size = (await stat(file)).size
-    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '')
-    const start = range ? Number(range[1]) : 0
-    const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1
-    const headers = {
-      'Content-Type': mime[extname(file)] ?? 'application/octet-stream',
-      'Content-Length': end - start + 1,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': 'public, max-age=3600',
-    }
-    if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`
-    response.writeHead(range ? 206 : 200, headers)
-    createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response)
-  } catch {
-    response.writeHead(404).end()
-  }
-})
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-const url = `http://127.0.0.1:${server.address().port}`
+const { server, url } = await serve(directory)
 const viewport = { width: 1440, height: 900 }
 const deviceScaleFactor = Number(process.env.PERF_DPR ?? 1)
+const chromeArgs = process.env.PERF_GPU === '1'
+  ? ['--enable-gpu', '--use-angle=gl']
+  : ['--enable-unsafe-swiftshader']
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 const round = n => Math.round(n * 100) / 100
 const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
@@ -72,54 +39,71 @@ async function processSample(session) {
     return Number(/^Pss:\s+(\d+)/m.exec(stat)?.[1] ?? 0)
   }))
   return {
-    cpu: processInfo.reduce((sum, process) => sum + process.cpuTime, 0),
-    gpuCpu: processInfo.filter(process => process.type === 'GPU').reduce((sum, process) => sum + process.cpuTime, 0),
+    processInfo,
+    gpuPssMiB: memory[0] ? round(processInfo.filter(process => process.type === 'GPU')
+      .reduce((sum, process) => sum + (memory[pids.indexOf(process.id)] ?? 0), 0) / 1024) : null,
     pssMiB: memory[0] ? round(memory.reduce((total, pss) => total + pss, 0) / 1024) : null,
   }
 }
 
+async function rendererTimes(client) {
+  const { metrics } = await client.send('Performance.getMetrics')
+  return Object.fromEntries(metrics.map(({ name, value }) => [name, value]))
+}
+
 async function sample(page, client, session, action) {
+  const beforeRenderer = await rendererTimes(client)
   const before = await processSample(session)
   const start = performance.now()
-  const animation = page.evaluate(() => {
+  await page.evaluate(() => {
     const frames = []
     const tasks = []
-    const observer = new PerformanceObserver(list => tasks.push(...list.getEntries().map(entry => entry.duration)))
-    observer.observe({ type: 'longtask' })
-    return new Promise(resolve => {
-      let previous
-      const tick = now => {
-        previous ??= now
-        if (frames.length || now !== previous) frames.push(now - previous)
-        previous = now
-        if (document.timeline.currentTime < finish) requestAnimationFrame(tick)
-        else {
-          observer.disconnect()
-          resolve({ frames, tasks })
-        }
-      }
-      const finish = document.timeline.currentTime + 2400
-      requestAnimationFrame(tick)
-    })
+    const capture = new PerformanceObserver(list => tasks.push(...list.getEntries().map(entry => entry.duration)))
+    capture.observe({ type: 'longtask' })
+    let previous
+    let frame
+    const tick = now => {
+      if (previous !== undefined) frames.push(now - previous)
+      previous = now
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    window.stopBenchmarkCapture = () => {
+      cancelAnimationFrame(frame)
+      tasks.push(...capture.takeRecords().map(entry => entry.duration))
+      capture.disconnect()
+      return { frames, tasks }
+    }
   })
-  await action?.()
-  const { frames, tasks } = await animation
+  await Promise.all([pause(2400), action?.()])
+  const { frames, tasks } = await page.evaluate(() => window.stopBenchmarkCapture())
   const wallSeconds = (performance.now() - start) / 1000
+  const afterRenderer = await rendererTimes(client)
+  const rendererTime = name => round((afterRenderer[name] - beforeRenderer[name]) * 1000)
   const after = await processSample(session)
+  const initialCPU = new Map(before.processInfo.map(process => [process.id, process.cpuTime]))
+  // Discard helper processes that exit inside the window rather than subtract
+  // their lifetime CPU from the remaining browser processes.
+  const cpu = processes => processes.reduce((sum, process) => sum + Math.max(0, process.cpuTime - (initialCPU.get(process.id) ?? 0)), 0)
   const { usedSize } = await client.send('Runtime.getHeapUsage')
   const { nodes, jsEventListeners } = await client.send('Memory.getDOMCounters')
   const dom = await page.evaluate(() => document.getElementsByTagName('*').length)
   const sorted = [...frames].sort((a, b) => a - b)
   return {
     pssMiB: after.pssMiB,
+    gpuPssMiB: after.gpuPssMiB,
     heapMiB: round(usedSize / 1024 ** 2),
     domElements: dom, nodes, jsEventListeners,
     fps: round(1000 * frames.length / frames.reduce((sum, ms) => sum + ms, 0)),
     p95FrameMs: round(sorted[Math.ceil(sorted.length * .95) - 1]),
     longTasks: tasks.length,
     longTaskMs: round(tasks.reduce((sum, ms) => sum + ms, 0)),
-    cpuPercentOfOneCore: round((after.cpu - before.cpu) * 100 / wallSeconds),
-    gpuProcessCpuPercentOfOneCore: round((after.gpuCpu - before.gpuCpu) * 100 / wallSeconds),
+    scriptMs: rendererTime('ScriptDuration'),
+    layoutMs: rendererTime('LayoutDuration'),
+    recalcStyleMs: rendererTime('RecalcStyleDuration'),
+    rendererTaskMs: rendererTime('TaskDuration'),
+    cpuPercentOfOneCore: round(cpu(after.processInfo) * 100 / wallSeconds),
+    gpuProcessCpuPercentOfOneCore: round(cpu(after.processInfo.filter(process => process.type === 'GPU')) * 100 / wallSeconds),
   }
 }
 
@@ -155,7 +139,7 @@ async function assets(page) {
 async function run(index) {
   const browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
-    args: ['--enable-unsafe-swiftshader'],
+    args: chromeArgs,
   })
   try {
     const page = await browser.newPage({ viewport, deviceScaleFactor, locale: 'en-US', timezoneId: 'Asia/Jakarta' })
@@ -163,6 +147,7 @@ async function run(index) {
     page.on('pageerror', error => errors.push(error.message))
     const session = await browser.newBrowserCDPSession()
     const target = await page.context().newCDPSession(page)
+    await target.send('Performance.enable')
     const renderer = (await session.send('SystemInfo.getInfo')).gpu.auxAttributes.glRenderer
     await enter(page)
     const startAssets = await assets(page)
@@ -172,8 +157,10 @@ async function run(index) {
     })
     const tourAssets = await assets(page)
     await move(page, 0)
-    await page.keyboard.press('m')
-    await page.locator('.personal-room[data-status="ready"]').waitFor({ timeout: 30000 })
+    const roomEntry = await sample(page, target, session, async () => {
+      await page.keyboard.press('m')
+      await page.locator('.personal-room[data-status="ready"]').waitFor({ timeout: 30000 })
+    })
     const room = await sample(page, target, session)
     await page.locator('.personal-room__laptop').click()
     await page.locator('.personal-room[data-view="laptop"]').waitFor()
@@ -186,7 +173,7 @@ async function run(index) {
     await page.locator('.personal-room').waitFor({ state: 'detached' })
     const afterRoom = await sample(page, target, session)
     assert.deepEqual(errors, [])
-    const result = { home, scroll, room, fishing, afterRoom, startAssets, tourAssets }
+    const result = { home, scroll, roomEntry, room, fishing, afterRoom, startAssets, tourAssets, allAssets: await assets(page) }
     console.log(JSON.stringify({ run: index, chromium: browser.version(), renderer, viewport, deviceScaleFactor, cpu: cpus()[0].model, ...result }))
     return result
   } finally {
@@ -206,7 +193,6 @@ try {
       metric, value === null ? null : round(median(runs.map(run => run[scenario][metric]))),
     ])),
   ]))
-  const { writeFile } = await import('node:fs/promises')
   await writeFile(join(output, 'benchmark.json'), JSON.stringify({ summary, runs }, null, 2) + '\n')
 } finally {
   server.close()
