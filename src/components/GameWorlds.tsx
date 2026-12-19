@@ -62,7 +62,7 @@ export function GameLibrary({ current, onTravel }: {
         <li key={id}>
           <button type="button" className="room-games__game" onClick={() => onTravel(id)}
             aria-current={current === id ? 'location' : undefined}>
-            <span className="room-games__preview"><WorldCanvas scene={id} paused /></span>
+            <span className="room-games__preview"><WorldCanvas scene={id} thumbnail /></span>
             <span className="room-games__label">
               <DestinationIcon id={id} />
               <span><strong>{t(title)}</strong><small>{current === id ? t('map_here') : t(place)}</small></span>

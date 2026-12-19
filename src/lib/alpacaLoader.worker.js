@@ -1,3 +1,4 @@
+import { requestFrame } from './animationFrames'
 import { createAlpacaLoader } from './alpacaLoader'
 
 let dispose
@@ -9,7 +10,7 @@ self.onmessage = ({ data }) => {
     const motion = { matches: data.reduced, addEventListener() {}, removeEventListener() {} }
     try {
       dispose = createAlpacaLoader(canvas, { pixelRatio: data.pixelRatio, motion,
-        onFirstFrame: () => requestAnimationFrame(() => self.postMessage({ type: 'ready' }))
+        onFirstFrame: () => requestFrame(() => self.postMessage({ type: 'ready' }))
       })
     } catch {
       self.postMessage({ type: 'error' })

@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n'
 import type { RoomHotspot } from '../lib/roomHotspots'
@@ -49,7 +50,7 @@ export function RoomObjectInspect({ object, onClose }: Props) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0, previous = 0, angle = -.35, disposed = false
     function requestDraw() {
-      if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(draw)
+      if (!frame && !disposed && !document.hidden) frame = requestFrame(draw)
     }
     function draw(now: number) {
       frame = 0
@@ -77,11 +78,11 @@ export function RoomObjectInspect({ object, onClose }: Props) {
     }
     const visibility = () => {
       previous = 0
-      if (document.hidden) { cancelAnimationFrame(frame); frame = 0 }
+      if (document.hidden) { cancelFrame(frame); frame = 0 }
       else requestDraw()
     }
     const motionChanged = () => { previous = 0; requestDraw() }
-    const contextLost = (event: Event) => { event.preventDefault(); disposed = true; cancelAnimationFrame(frame); setUnavailable(true) }
+    const contextLost = (event: Event) => { event.preventDefault(); disposed = true; cancelFrame(frame); setUnavailable(true) }
     const observer = new ResizeObserver(requestDraw)
     observer.observe(element)
     document.addEventListener('visibilitychange', visibility)
@@ -90,7 +91,7 @@ export function RoomObjectInspect({ object, onClose }: Props) {
     requestDraw()
     return () => {
       disposed = true
-      cancelAnimationFrame(frame)
+      cancelFrame(frame)
       observer.disconnect()
       document.removeEventListener('visibilitychange', visibility)
       motion.removeEventListener('change', motionChanged)

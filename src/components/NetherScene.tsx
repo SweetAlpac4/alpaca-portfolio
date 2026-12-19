@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { memo, useEffect, useRef } from 'react'
 
 type Props = { heat: number; brewing: boolean; soul: boolean; successful: boolean }
@@ -6,7 +7,11 @@ type Props = { heat: number; brewing: boolean; soul: boolean; successful: boolea
 export const NetherScene = memo(function NetherScene(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const latest = useRef(props)
-  useEffect(() => { latest.current = props }, [props])
+  const invalidate = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    latest.current = props
+    invalidate.current?.()
+  }, [props])
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
     if (!context) return
@@ -89,9 +94,16 @@ export const NetherScene = memo(function NetherScene(props: Props) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0
     let last = -Infinity
+    const requestDraw = () => {
+      if (!frame && !document.hidden) frame = requestFrame(render)
+    }
     const render = (now: number) => {
-      frame = requestAnimationFrame(render)
-      if (document.hidden || now - last < 50) return
+      frame = 0
+      if (document.hidden) return
+      if (!motion.matches) {
+        requestDraw()
+        if (now - last < 50) return
+      }
       last = now
       const { heat, brewing, soul, successful } = latest.current
       const time = motion.matches ? 0 : now / 1000
@@ -148,8 +160,21 @@ export const NetherScene = memo(function NetherScene(props: Props) {
         ctx.globalAlpha = 1
       }
     }
-    frame = requestAnimationFrame(render)
-    return () => cancelAnimationFrame(frame)
+    const refresh = () => {
+      cancelFrame(frame)
+      frame = 0
+      requestDraw()
+    }
+    invalidate.current = () => { if (motion.matches) requestDraw() }
+    motion.addEventListener('change', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    requestDraw()
+    return () => {
+      invalidate.current = null
+      cancelFrame(frame)
+      motion.removeEventListener('change', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
   return <canvas ref={canvas} width={480} height={260} className="nether-scene" aria-hidden="true" />
 })

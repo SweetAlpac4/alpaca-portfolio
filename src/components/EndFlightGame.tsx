@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { useTouchControls } from '../hooks/useTouchControls'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
 import { useLang } from '../i18n'
@@ -64,13 +65,13 @@ export function EndFlightGame({ onClose, onHome }: { onClose: () => void, onHome
         }
       }
       previous = now
-      frame = requestAnimationFrame(draw)
+      frame = requestFrame(draw)
     }
     document.addEventListener('visibilitychange', resetInput)
     window.addEventListener('blur', resetInput)
-    frame = requestAnimationFrame(draw)
+    frame = requestFrame(draw)
     return () => {
-      cancelAnimationFrame(frame)
+      cancelFrame(frame)
       if (current.mode === 'infinity' && !current.crashed && current.x > 0) {
         saveFlightBest(flightScore(current))
       }

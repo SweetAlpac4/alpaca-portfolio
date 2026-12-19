@@ -1,3 +1,4 @@
+import { requestFrame } from './animationFrames'
 // Audio that lives beside the two looping music tracks.
 export const AUDIO_FILES = {
   sculk: '/audio/sculk_clicking1.ogg',
@@ -28,8 +29,8 @@ export function fadeAudio(
     if (ramps.get(el) !== token) return
     const k = Math.min(1, (now - start) / duration)
     el.volume = clamp(from + (target - from) * k)
-    if (k < 1) requestAnimationFrame(tick)
+    if (k < 1) requestFrame(tick)
     else done?.()
   }
-  requestAnimationFrame(tick)
+  requestFrame(tick)
 }

@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 /** Keep the game's full desktop layout inside the physical laptop display. */
@@ -8,8 +9,8 @@ export function LaptopViewport({ children }: { children: ReactNode }) {
     const outer = frame.current!, inner = content.current!
     let raf = 0
     const fit = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
+      cancelFrame(raf)
+      raf = requestFrame(() => {
         const ratio = outer.clientWidth / Math.max(1, outer.clientHeight)
         const width = Math.max(1000, 720 * ratio)
         const baseHeight = width / ratio
@@ -28,7 +29,7 @@ export function LaptopViewport({ children }: { children: ReactNode }) {
     const changes = new MutationObserver(fit)
     changes.observe(inner, {childList:true, subtree:true, characterData:true})
     fit()
-    return () => { resize.disconnect(); changes.disconnect(); cancelAnimationFrame(raf) }
+    return () => { resize.disconnect(); changes.disconnect(); cancelFrame(raf) }
   }, [])
   return <div className="laptop-viewport" ref={frame}><div className="laptop-viewport__content" ref={content}>{children}</div></div>
 }

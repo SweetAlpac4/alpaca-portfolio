@@ -1,14 +1,15 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { animateAtlas, animateFlightEntry, animateFurnaceEntry, animatePassageEntry, animateWorld, drawAtlas, WORLD_ART, WORLD_HEIGHT, WORLD_WIDTH, type WorldFlags, type WorldId } from '../lib/worldArt'
 import { getTimePhase } from '../lib/fishingTime'
 
-type Props = WorldFlags & { scene: WorldId | 'atlas'; paused?: boolean; fishingEntry?: boolean; passageEntry?: boolean; furnaceEntry?: boolean; netherEntry?: boolean; flightEntry?: boolean }
+type Props = WorldFlags & { scene: WorldId | 'atlas'; paused?: boolean; thumbnail?: boolean; fishingEntry?: boolean; passageEntry?: boolean; furnaceEntry?: boolean; netherEntry?: boolean; flightEntry?: boolean }
 
 const FRAME_INTERVAL = 1000 / 24
 
 // Cache all terrain once. Only small pixel effects are repainted at 24 fps.
 // No React updates occur inside the animation loop.
-export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fishingEntry = false, passageEntry = false, furnaceEntry = false, netherEntry = false, flightEntry = false, hasWardenRod, soulFlame, dragonReturns }: Props) {
+export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, thumbnail = false, fishingEntry = false, passageEntry = false, furnaceEntry = false, netherEntry = false, flightEntry = false, hasWardenRod, soulFlame, dragonReturns }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const terrain = useRef<{ canvas: HTMLCanvasElement; key: string } | null>(null)
   const elapsed = useRef(0)
@@ -56,6 +57,13 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
         animatePassageEntry(ctx, (now - entryStarted.current) / 1000)
       }
       ctx.restore()
+      // The painted thumbnail is its own retained bitmap. Only live worlds need
+      // the second backing store to composite additional animation frames.
+      if (thumbnail) {
+        background.width = 0
+        background.height = 0
+        terrain.current = null
+      }
     }
     const rebuild = () => {
       portrait = (scene === 'atlas' || scene === 'flight') && canvas.clientWidth / canvas.clientHeight < 1.2
@@ -113,15 +121,15 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
         nextPaint += FRAME_INTERVAL * (Math.floor((now - nextPaint) / FRAME_INTERVAL) + 1)
         paint(now)
       }
-      frame = requestAnimationFrame(tick)
+      frame = requestFrame(tick)
     }
     const resume = () => {
-      cancelAnimationFrame(frame)
+      cancelFrame(frame)
       last = performance.now()
       nextPaint = last + FRAME_INTERVAL
       refreshTime()
-      if (!paused && !document.hidden && !motion.matches && (scene !== 'furnace' || furnaceEntry)) {
-        frame = requestAnimationFrame(tick)
+      if (!paused && !thumbnail && !document.hidden && !motion.matches && (scene !== 'furnace' || furnaceEntry)) {
+        frame = requestFrame(tick)
       }
     }
     rebuild()
@@ -143,13 +151,13 @@ export const WorldCanvas = memo(function WorldCanvas({ scene, paused = false, fi
     motion.addEventListener('change', resume)
     return () => {
       disposed = true
-      cancelAnimationFrame(frame)
+      cancelFrame(frame)
       window.clearInterval(clock)
       resize?.disconnect()
       document.removeEventListener('visibilitychange', resume)
       motion.removeEventListener('change', resume)
     }
-  }, [scene, paused, fishingEntry, passageEntry, furnaceEntry, netherEntry, flightEntry, hasWardenRod, soulFlame, dragonReturns])
+  }, [scene, paused, thumbnail, fishingEntry, passageEntry, furnaceEntry, netherEntry, flightEntry, hasWardenRod, soulFlame, dragonReturns])
 
   return <canvas ref={ref} className={scene === 'atlas' ? 'game-map__art' : 'game-world__art'} width={WORLD_WIDTH} height={WORLD_HEIGHT} aria-hidden="true" />
 })

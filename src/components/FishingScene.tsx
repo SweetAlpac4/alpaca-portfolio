@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from '../lib/animationFrames'
 import { memo, useEffect, useRef } from 'react'
 
 import { wardenReel } from './wardenReel'
@@ -329,7 +330,11 @@ function drawActivity(ctx: CanvasRenderingContext2D, props: SceneProps, elapsed:
 export const FishingScene = memo(function FishingScene(props: SceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const latest = useRef(props)
-  useEffect(() => { latest.current = props }, [props])
+  const invalidate = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    latest.current = props
+    invalidate.current?.()
+  }, [props])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -347,9 +352,16 @@ export const FishingScene = memo(function FishingScene(props: SceneProps) {
     let previousPhase = latest.current.phase
     let phaseStart = performance.now()
 
+    const requestDraw = () => {
+      if (!frame && !document.hidden) frame = requestFrame(draw)
+    }
     const draw = (now: number) => {
-      frame = requestAnimationFrame(draw)
-      if (document.hidden || now - lastDraw < (motion.matches ? 100 : 33)) return
+      frame = 0
+      if (document.hidden) return
+      if (!motion.matches) {
+        requestDraw()
+        if (now - lastDraw < 33) return
+      }
       lastDraw = now
       const current = latest.current
       if (previousTime !== current.timePhase) {
@@ -364,8 +376,21 @@ export const FishingScene = memo(function FishingScene(props: SceneProps) {
       ctx.drawImage(landscape, 0, 0)
       drawActivity(ctx, current, motion.matches ? 0 : now / 1000, motion.matches ? 550 : now - phaseStart)
     }
-    frame = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(frame)
+    const refresh = () => {
+      cancelFrame(frame)
+      frame = 0
+      requestDraw()
+    }
+    invalidate.current = () => { if (motion.matches) requestDraw() }
+    motion.addEventListener('change', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    requestDraw()
+    return () => {
+      invalidate.current = null
+      cancelFrame(frame)
+      motion.removeEventListener('change', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   return <canvas ref={canvasRef} className="fishing-pond__scene" width={W} height={H} aria-hidden="true" />
