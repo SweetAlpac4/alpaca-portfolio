@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { fallbackContent } from './data/fallback'
 import { useContent } from './data/api'
 import { SECTIONS } from './data/sections'
@@ -63,8 +63,11 @@ export function Portfolio() {
   const { state: netherState } = useNether()
 
   const content = data ?? fallbackContent
+  const education = useMemo(() => content.experiences.filter(item => item.kind === 'education'), [content.experiences])
   const worldRef = useRef<HTMLDivElement>(null)
-  const biomeSeam = useRef<{ from: Element; to: Element } | null>(null)
+  const biomeSeam = useRef<{
+    from: Element; to: Element; art: HTMLElement[]
+  } | null>(null)
   const portfolioRef = useRef<HTMLDivElement>(null)
   const mapButton = useRef<HTMLButtonElement>(null)
   const restoreMapFocus = useRef(false)
@@ -73,7 +76,9 @@ export function Portfolio() {
 
   const [entered, setEntered] = useState(false)
   const [active, setActive] = useState(0)
-  const [progress, setProgress] = useState(0)
+  const progress = useRef(0)
+  const xpFill = useRef<HTMLDivElement>(null)
+  const debugPosition = useRef<HTMLSpanElement>(null)
   const [toast, setToast] = useState(false)
   const [debug, setDebug] = useState(false)
   const [discoveryOpen, setDiscoveryOpen] = useState(false)
@@ -162,29 +167,34 @@ export function Portfolio() {
     const el = worldRef.current
     if (!el) return
     // Animate only the two backgrounds that currently share the viewport.
-    const position = Math.max(0, el.scrollTop / Math.max(1, el.clientHeight))
+    const { scrollTop, clientHeight, scrollHeight } = el
+    const position = Math.max(0, scrollTop / Math.max(1, clientHeight))
     const fromIndex = Math.floor(position)
     const between = position - fromIndex
     const strength = between > .001 && between < .999 ? Math.sin(Math.PI * between) : 0
     const from = strength ? el.children[fromIndex] : null
     const to = strength ? el.children[fromIndex + 1] : null
     if (biomeSeam.current?.from !== from || biomeSeam.current?.to !== to) {
-      biomeSeam.current?.from.removeAttribute('data-biome-seam')
-      biomeSeam.current?.to.removeAttribute('data-biome-seam')
+      const previous = biomeSeam.current
+      previous?.from.removeAttribute('data-biome-seam')
+      previous?.to.removeAttribute('data-biome-seam')
+      previous?.art.forEach(art => art.style.removeProperty('--biome-seam-strength'))
+      biomeSeam.current = null
       if (from && to) {
         from.setAttribute('data-biome-seam', 'out')
         to.setAttribute('data-biome-seam', 'in')
+        const art = [from, to].flatMap(section => [...section.querySelectorAll<HTMLElement>(':scope > :is(.biome__bg, .stars)')])
+        biomeSeam.current = { from, to, art }
       }
-      biomeSeam.current = from && to ? { from, to } : null
     }
-    if (from && to) el.style.setProperty('--biome-seam-strength', strength.toFixed(3))
-    else if (el.style.getPropertyValue('--biome-seam-strength')) el.style.removeProperty('--biome-seam-strength')
-    const max = el.scrollHeight - el.clientHeight
-    setProgress(max > 0 ? el.scrollTop / max : 0)
-    const index = Math.max(
-      0,
-      Math.min(SECTIONS.length - 1, Math.round(el.scrollTop / el.clientHeight)),
-    )
+    const seamStrength = strength.toFixed(3)
+    biomeSeam.current?.art.forEach(art => art.style.setProperty('--biome-seam-strength', seamStrength))
+
+    const max = scrollHeight - clientHeight
+    progress.current = max > 0 ? scrollTop / max : 0
+    if (xpFill.current) xpFill.current.style.width = `${Math.round(Math.max(0, Math.min(1, progress.current)) * 100)}%`
+    if (debugPosition.current) debugPosition.current.textContent = (progress.current * 64).toFixed(1)
+    const index = Math.min(SECTIONS.length - 1, Math.round(position))
     setActive(index)
   }, [])
 
@@ -303,7 +313,7 @@ export function Portfolio() {
         <div className="world" ref={worldRef} onScroll={onScroll}>
           <Overworld profile={content.profile} onNavigate={goTo} />
           <Cave
-            education={content.experiences.filter(item => item.kind === 'education')}
+            education={education}
             skills={content.skills}
             projects={content.projects}
           />
@@ -332,7 +342,7 @@ export function Portfolio() {
           showJukebox={entered && !gameWorld && !bookOpen && !mapOpen && !gameOpen && !travel && !discoveryOpen}
         />
         <MusicControls />
-        <Hotbar active={active} progress={progress} onSelect={goTo} onDiscovery={launchDiscovery} />
+        <Hotbar active={active} fillRef={xpFill} onSelect={goTo} onDiscovery={launchDiscovery} />
         {entered && <MapButton buttonRef={mapButton} onClick={openMap} />}
         <AdvancementToast show={toast} title={`${t('entering')} ${t(current.labelKey)}`} biome={current.id} />
       </div>
@@ -372,7 +382,7 @@ export function Portfolio() {
         <pre className="debug">
           {`Portfolio v1.0
 Biome: ${t(current.labelKey)}
-XYZ: 0.0 / ${(progress * 64).toFixed(1)} / 0.0
+XYZ: 0.0 / `}<span ref={debugPosition}>{(progress.current * 64).toFixed(1)}</span>{` / 0.0
 Section: ${active + 1}/${SECTIONS.length}
 Artifacts: ${artifactsFound}/${ARTIFACTS.length}
 Lang: ${lang.toUpperCase()}

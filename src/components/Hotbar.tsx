@@ -1,18 +1,18 @@
-import { useRef } from 'react'
+import { useRef, type Ref } from 'react'
 import { SECTIONS } from '../data/sections'
 import { useLang } from '../i18n'
 import { BiomeIcon } from './BiomeIcon'
 
 type Props = {
   active: number
-  progress: number
+  fillRef: Ref<HTMLDivElement>
   onSelect: (index: number) => void
   onDiscovery?: () => void
 }
 
 export function Hotbar({
   active,
-  progress,
+  fillRef,
   onSelect,
   onDiscovery,
 }: Props) {
@@ -33,11 +33,10 @@ export function Hotbar({
     }
   }
 
-  const percent = Math.round(Math.max(0, Math.min(1, progress)) * 100)
   return (
     <>
       <div className="xp" aria-hidden="true">
-        <div className="xp__fill" style={{ width: `${percent}%` }} />
+        <div className="xp__fill" ref={fillRef} />
       </div>
       <span className="xp__level" aria-hidden="true">
         {active + 1}
