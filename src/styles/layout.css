@@ -21,6 +21,11 @@
   scroll-snap-align: start;
   scroll-snap-stop: always;
   isolation: isolate;
+  content-visibility: auto;
+}
+
+.biome[data-biome-warm] {
+  content-visibility: visible;
 }
 
 .biome__bg {

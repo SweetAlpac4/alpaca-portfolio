@@ -65,6 +65,7 @@ export function Portfolio() {
   const content = data ?? fallbackContent
   const education = useMemo(() => content.experiences.filter(item => item.kind === 'education'), [content.experiences])
   const worldRef = useRef<HTMLDivElement>(null)
+  const warmBiome = useRef<(biome: Element) => void>(() => {})
   const biomeSeam = useRef<{
     from: Element; to: Element; art: HTMLElement[]
   } | null>(null)
@@ -132,34 +133,73 @@ export function Portfolio() {
   useLayoutEffect(() => {
     const world = worldRef.current
     if (!world) return
-    const sections = Array.from(world.querySelectorAll<HTMLElement>('.biome__inner'))
+    const biomes = [...world.children]
+    const sections = new Map(biomes.map(biome => [biome, biome.querySelector<HTMLElement>('.biome__inner')]))
+    const warm = new Set<Element>()
     const sizes = new WeakMap<HTMLElement, string>()
-    const fit = () => {
+    const fit = (biome: Element) => {
+      const section = sections.get(biome)
+      if (!section) return
       const { clientWidth: width, clientHeight: height } = world
-      for (const section of sections) {
-        const key = `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`
-        if (sizes.get(section) === key) continue
-        fitBiome(section, width, height)
-        sizes.set(section, `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`)
-      }
+      const key = `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`
+      if (sizes.get(section) === key) return
+      fitBiome(section, width, height)
+      sizes.set(section, `${width}:${height}:${section.offsetWidth}:${section.offsetHeight}`)
     }
-    fit()
-    const observer = new ResizeObserver(fit)
-    observer.observe(world)
-    for (const section of sections) observer.observe(section)
-    return () => observer.disconnect()
-  }, [])
+    const resize = new ResizeObserver(() => warm.forEach(fit))
+    const show = (biome: Element) => {
+      if (warm.has(biome)) return
+      warm.add(biome)
+      biome.setAttribute('data-biome-warm', '')
+      const section = sections.get(biome)
+      if (section) resize.observe(section)
+      fit(biome)
+    }
+    warmBiome.current = biome => {
+      show(biome)
+      const image = biome.querySelector<HTMLImageElement>('.biome__bg img')
+      if (image?.loading === 'lazy') image.loading = 'eager'
+    }
+    biomes.slice(0, 2).forEach(show)
+    resize.observe(world)
 
-  useEffect(() => {
-    for (const source of ['/img/worlds/sky.webp', '/img/worlds/cloud.webp']) {
-      const image = new Image()
-      image.src = source
+    // Prepare both sides of the seam before they enter the scrollport. The
+    // browser can skip far layouts while their React and accessibility state stays live.
+    let nearby: IntersectionObserver | undefined
+    let margin = 0
+    const observe = () => {
+      const nextMargin = world.clientHeight
+      if (nearby && margin === nextMargin) return
+      margin = nextMargin
+      nearby?.disconnect()
+      nearby = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) warmBiome.current(target)
+          else {
+            warm.delete(target)
+            target.removeAttribute('data-biome-warm')
+            const section = sections.get(target)
+            if (section) resize.unobserve(section)
+          }
+        }
+      }, { root: world, rootMargin: `${margin}px 0px` })
+      biomes.forEach(biome => nearby?.observe(biome))
+    }
+    const viewportResize = new ResizeObserver(observe)
+    viewportResize.observe(world)
+    observe()
+    return () => {
+      nearby?.disconnect()
+      viewportResize.disconnect()
+      resize.disconnect()
     }
   }, [])
 
   const goTo = useCallback((index: number) => {
     const el = worldRef.current
     if (!el) return
+    const biome = el.children[index]
+    if (biome) warmBiome.current(biome)
     el.scrollTo({ top: index * el.clientHeight, behavior: 'smooth' })
   }, [])
 
@@ -310,7 +350,10 @@ export function Portfolio() {
       {travel && <WorldTravel effect={travel.effect} ready={gameWorld === travel.destination} onCovered={() => setGameWorld(travel.destination)} onFinish={() => setTravel(null)} />}
 
       <div ref={portfolioRef}>
-        <div className="world" ref={worldRef} onScroll={onScroll}>
+        <div className="world" ref={worldRef} onScroll={onScroll} onFocusCapture={event => {
+          const biome = event.target.closest('.biome')
+          if (biome) warmBiome.current(biome)
+        }}>
           <Overworld profile={content.profile} onNavigate={goTo} />
           <Cave
             education={education}
