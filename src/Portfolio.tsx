@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Minigame, preloadMinigames } from './components/loadMinigames'
+import { useCallback, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { fallbackContent } from './data/fallback'
 import { useContent } from './data/api'
 import { SECTIONS } from './data/sections'
@@ -11,14 +12,9 @@ import { AdvancementToast } from './components/AdvancementToast'
 import { AchievementBook } from './components/AchievementBook'
 import { AchievementToast } from './components/AchievementToast'
 import { useAchievements } from './components/AchievementProvider'
-import { FishingGame } from './components/FishingGame'
 import { useFishing } from './components/FishingProvider'
 import { useNether } from './components/NetherProvider'
 import { GameWorld, MapButton, WorldTravel, type GameWorldId, type TravelEffect } from './components/GameWorlds'
-import { NetherGame } from './components/NetherGame'
-import { EndFlightGame } from './components/EndFlightGame'
-import { DeepDarkGame } from './components/DeepDarkGame'
-import { CaveGame } from './components/CaveGame'
 import { GameMilestones } from './components/GameMilestones'
 import { ARTIFACTS, ACHIEVEMENTS } from './lib/achievements'
 import { Overworld } from './sections/Overworld'
@@ -102,6 +98,7 @@ export function Portfolio() {
   const closeGame = useCallback(() => setGameOpen(false), [])
 
   const travelTo = useCallback((id: GameWorldId) => {
+    void preloadMinigames().catch(() => {})
     setGameOpen(false)
     setMapOpen(false)
     if (id !== gameWorld) {
@@ -413,13 +410,11 @@ export function Portfolio() {
       )}
       {mapOpen && <PersonalRoom current={gameWorld} onClose={closeMap} onTravel={travelTo} />}
 
-      {gameOpen && gameWorld === 'fishing' && <FishingGame onClose={closeGame} onGoToNether={() => travelTo('nether')} />}
-      {gameOpen && gameWorld === 'cave' && <CaveGame onClose={closeGame} />}
-      {gameOpen && (gameWorld === 'silent-steps' || gameWorld === 'furnace') && (
-        <DeepDarkGame entry={gameWorld} onClose={closeGame} onTravel={travelTo} />
+      {gameOpen && gameWorld && (
+        <Suspense fallback={null}>
+          <Minigame id={gameWorld} onClose={closeGame} onTravel={travelTo} onFlightHome={() => travelTo('fishing')} />
+        </Suspense>
       )}
-      {gameOpen && gameWorld === 'nether' && <NetherGame onClose={closeGame} onGoToFishing={() => travelTo('fishing')} />}
-      {gameOpen && gameWorld === 'flight' && <EndFlightGame onClose={closeGame} onHome={() => travelTo('fishing')} />}
 
       {debug && !gameWorld && (
         <pre className="debug">

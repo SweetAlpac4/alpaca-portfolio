@@ -1,16 +1,12 @@
+import { Minigame, preloadMinigames } from './loadMinigames'
 import { RoomMusic } from './RoomMusic'
 import { RoomDiary } from './RoomDiary'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SunIcon, MoonIcon, ExitIcon, GridIcon } from '@radix-ui/react-icons'
 import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
 import { useLang } from '../i18n'
 import type { RoomLighting, RoomRenderer } from '../lib/personalRoom'
 import { GameWorld, GameLibrary, type GameWorldId } from './GameWorlds'
-import { FishingGame } from './FishingGame'
-import { CaveGame } from './CaveGame'
-import { DeepDarkGame } from './DeepDarkGame'
-import { NetherGame } from './NetherGame'
-import { EndFlightGame } from './EndFlightGame'
 import { LaptopViewport } from './LaptopViewport'
 import { useFishing } from './FishingProvider'
 import { useNether } from './NetherProvider'
@@ -59,6 +55,9 @@ export function PersonalRoom({ current, onClose }: Props) {
   useEffect(() => {
     let disposed = false
     const openedAt = performance.now()
+    // The existing room loader gives the games time to download and parse
+    // before the laptop library can launch one.
+    void preloadMinigames().catch(() => {})
     let readyTimer: number | undefined
     const fail = () => {
       if (disposed) return
@@ -185,13 +184,11 @@ export function PersonalRoom({ current, onClose }: Props) {
           </div> : game ? <LaptopViewport><div className="personal-room__game" key={game}>
             {!playing ? <GameWorld id={game} covered={false} mapOpen={false}
               hasWardenRod={fishing.rods.includes('warden')} soulFlame={nether.soulFlame} dragonReturns={false}
-              onMap={() => selectGame(null)} onBook={() => {}} onLeave={() => selectGame(null)} onPlay={() => setPlaying(true)} /> : <>
-            {game === 'fishing' && <FishingGame onClose={() => selectGame(null)} onGoToNether={() => selectGame('nether')} />}
-            {game === 'cave' && <CaveGame onClose={() => selectGame(null)} />}
-            {(game === 'silent-steps' || game === 'furnace') && <DeepDarkGame entry={game} onClose={() => selectGame(null)} onTravel={selectGame} />}
-            {game === 'nether' && <NetherGame onClose={() => selectGame(null)} onGoToFishing={() => selectGame('fishing')} />}
-            {game === 'flight' && <EndFlightGame onClose={() => selectGame(null)} onHome={() => selectGame(null)} />}
-          </>}</div></LaptopViewport> : <GameLibrary current={current} onTravel={selectGame} />}
+              onMap={() => selectGame(null)} onBook={() => {}} onLeave={() => selectGame(null)} onPlay={() => setPlaying(true)} /> : (
+              <Suspense fallback={null}>
+                <Minigame id={game} onClose={() => selectGame(null)} onTravel={selectGame} onFlightHome={() => selectGame(null)} />
+              </Suspense>
+            )}</div></LaptopViewport> : <GameLibrary current={current} onTravel={selectGame} />}
           {libraryOpen && <p className="personal-room__saved">{t('room_saved')}</p>}
         </section>
       )}
