@@ -18,6 +18,7 @@ export function createRoomGeometry() {
   atlas.width = atlas.height = 512
   const context = atlas.getContext('2d')
   if (!context) throw new Error('Room texture canvas is unavailable')
+  const pixels = context.createImageData(atlas.width, atlas.height)
   const materials: Record<string, number> = {}
 
   function texture(name: string, base: Color, pattern?: TexturePattern) {
@@ -29,9 +30,11 @@ export function createRoomGeometry() {
       for (let x = 0; x < 64; x++) {
         const color = pattern ? pattern(x / 4, y / 4, base) : base
         const noise = (random() - .5) * 1.3
-        const channels = color.map(channel => Math.max(0, Math.min(255, Math.round(channel + noise))))
-        context!.fillStyle = `rgb(${channels.join(',')})`
-        context!.fillRect(originX + x, originY + y, 1, 1)
+        const offset = ((originY + y) * atlas.width + originX + x) * 4
+        pixels.data[offset] = Math.round(color[0] + noise)
+        pixels.data[offset + 1] = Math.round(color[1] + noise)
+        pixels.data[offset + 2] = Math.round(color[2] + noise)
+        pixels.data[offset + 3] = 255
       }
     }
   }
@@ -89,8 +92,10 @@ export function createRoomGeometry() {
   texture('plushFur', [67, 158, 65])
   for (let i = 0; i < 5; i++) texture(`plank${i}`, [151 + i * 3, 126 + i * 3, 94 + i * 2], wood)
 
+  context.putImageData(pixels, 0, 0)
+
   // A second, non-overlapping UV set stores offline Cycles illumination.
-  const lightUvs: number[] = []
+  const lightUvs = new Float32Writer(380_000 * 2)
   const lightmapSize = 2048
   const shelves: { x: number; y: number; height: number }[] = []
   function island(width: number, height: number) {
@@ -105,7 +110,7 @@ export function createRoomGeometry() {
     if (y + h + 3 > lightmapSize) throw new Error('Room lightmap atlas is full')
     return (u: number, v: number) => [(x + u * (w - 1) + .5) / lightmapSize, (y + v * (h - 1) + .5) / lightmapSize]
   }
-  const vertices: number[] = []
+  const vertices = new Float32Writer(380_000 * 11)
   const roof: number[] = []
   function box(x: number, y: number, z: number, width: number, height: number, depth: number, material: string, options: BoxOptions = {}) {
     const left = x - width / 2
@@ -158,20 +163,6 @@ export function createRoomGeometry() {
     }
   }
 
-  // Smooth ellipsoids give the sewn plush rounded contours within the voxel room.
-  function soft(x: number, y: number, z: number, rx: number, ry: number, rz: number, material: string) {
-    const lightUv = island(Math.PI * (rx + rz), Math.PI * ry)
-    const point = (latitude: number, longitude: number) => {
-      const a = latitude / 16 * Math.PI, b = longitude / 24 * Math.PI * 2
-      const nx = Math.sin(a) * Math.cos(b), ny = Math.cos(a), nz = Math.sin(a) * Math.sin(b)
-      const normal = [nx / rx, ny / ry, nz / rz]
-      const length = Math.hypot(...normal)
-      return [x + nx * rx, y + ny * ry, z + nz * rz, ...normal.map(v => v / length), .5, .5, materials[material], 1, 0]
-    }
-    for (let a = 0; a < 16; a++) for (let b = 0; b < 24; b++) {
-      for (const [i, j] of [[a,b], [a+1,b], [a+1,b+1], [a,b], [a+1,b+1], [a,b+1]]) { vertices.push(...point(i, j)); lightUvs.push(...lightUv(j / 24, i / 16)) }
-    }
-  }
 
   // Thick floor slab and staggered plank boards keep the silhouette blocky.
   box(0, -.25, 0, 8.4, .45, 7.4, 'stone')
@@ -323,15 +314,21 @@ export function createRoomGeometry() {
   for (let a = 0; a < 48; a++) for (let b = 0; b < 72; b++) {
     for (const [i,j] of [[a,b],[a+1,b],[a+1,b+1],[a,b],[a+1,b+1],[a,b+1]]) plushVertex(i / 48 * Math.PI, j / 72 * Math.PI * 2)
   }
+  // Apply the plush transform in double precision before the only Float32 write.
   function part(x: number, y: number, z: number, rx: number, ry: number, rz: number, material: string) {
-    const start = vertices.length
-    soft(0, 0, 0, rx, ry, rz, material)
-    for (let i = start; i < vertices.length; i += 11) {
-      const p = rotate(vertices[i] + x, vertices[i+1] + y, vertices[i+2] + z)
-      const nx = vertices[i+3], nz = vertices[i+5]
-      vertices[i] = p[0]; vertices[i+1] = p[1]; vertices[i+2] = p[2]
-      vertices[i+3] = nx * Math.cos(yaw) + nz * Math.sin(yaw)
-      vertices[i+5] = -nx * Math.sin(yaw) + nz * Math.cos(yaw)
+    const lightUv = island(Math.PI * (rx + rz), Math.PI * ry)
+    const cos = Math.cos(yaw), sin = Math.sin(yaw)
+    function vertex(latitude: number, longitude: number) {
+      const a = latitude / 16 * Math.PI, b = longitude / 24 * Math.PI * 2
+      const nx = Math.sin(a) * Math.cos(b), ny = Math.cos(a), nz = Math.sin(a) * Math.sin(b)
+      const length = Math.hypot(nx / rx, ny / ry, nz / rz)
+      const normalX = (nx / rx) / length, normalY = (ny / ry) / length, normalZ = (nz / rz) / length
+      const point = rotate((0 + nx * rx) + x, (0 + ny * ry) + y, (0 + nz * rz) + z)
+      vertices.push(...point, normalX * cos + normalZ * sin, normalY, -normalX * sin + normalZ * cos, .5, .5, materials[material], 1, 0)
+      lightUvs.push(...lightUv(longitude / 24, latitude / 16))
+    }
+    for (let a = 0; a < 16; a++) for (let b = 0; b < 24; b++) {
+      for (const [i, j] of [[a,b], [a+1,b], [a+1,b+1], [a,b], [a+1,b+1], [a,b+1]]) vertex(i, j)
     }
   }
   // Short, tapered fleece tufts affect the silhouette as well as the shading.
@@ -397,11 +394,36 @@ export function createRoomGeometry() {
   box(-2.35, 2.75, -3.25, 1.43, .95, .02, 'mountain', { singleTile: true })
   box(-2.35, 2.75, -3.237, 1.50, .035, .02, 'trim')
 
+  const visibleVertexCount = vertices.length / 11
+  for (const coordinate of roof) vertices.push(coordinate)
   return {
-    vertices: new Float32Array([...vertices, ...roof]),
-    visibleVertexCount: vertices.length / 11,
-    lightUvs: new Float32Array(lightUvs),
+    vertices: vertices.view(),
+    visibleVertexCount,
+    lightUvs: lightUvs.view(),
     lightmapSize,
     atlas,
+  }
+}
+
+class Float32Writer {
+  private buffer: Float32Array
+  length = 0
+
+  constructor(capacity: number) {
+    this.buffer = new Float32Array(capacity)
+  }
+
+  push(...values: number[]) {
+    if (this.length + values.length > this.buffer.length) {
+      const grown = new Float32Array(Math.max(this.length + values.length, this.buffer.length * 2))
+      grown.set(this.buffer)
+      this.buffer = grown
+    }
+    this.buffer.set(values, this.length)
+    this.length += values.length
+  }
+
+  view() {
+    return this.buffer.subarray(0, this.length)
   }
 }

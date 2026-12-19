@@ -2,7 +2,7 @@
   "generator": "Blender Cycles 4.3 + OpenImageDenoise",
   "vertices": 379038,
   "size": 2048,
-  "geometrySha256": "5e6d3e76acbec5d2a41548547af0f783b1c045763d6d103a44cf2df77af856de",
+  "geometrySha256": "94a57a234edd8c4d21eff4b451ad870b241076b3965167f263f8986912c02493",
   "bakeSha256": "a79655746da520483c2185833b313bc76333809145f7f1b88a2767d27c5a8e45",
   "maps": {
     "day": "bc4f3133d880a4423853cd2d675e8968cd8574311493443e391178b912d1e197",

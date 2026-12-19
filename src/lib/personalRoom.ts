@@ -1,3 +1,4 @@
+import { requestFrame, cancelFrame } from './animationFrames'
 import roomLighting from '../assets/room/manifest.json'
 import dayLightingUrl from '../assets/room/day.png'
 import nightLightingUrl from '../assets/room/night.png'
@@ -411,8 +412,8 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
   function dispose() {
     if (disposed) return
     disposed = true
-    cancelAnimationFrame(frame)
-    resources.reverse().forEach(release => release())
+    cancelFrame(frame)
+    resources.splice(0).reverse().forEach(release => release())
     if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 
@@ -543,17 +544,50 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const wallpaper = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([85,155,220,255]))
     let wallpaperFit: [number, number] = [1, 1]
-    const sceneTexture = texture()
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    const sceneDepth = texture()
-    const sceneBuffer = framebuffer()
-    // Antialias the offscreen scene itself; context antialiasing cannot cover it.
-    const multisampleBuffer = framebuffer()
-    const colorSamples = gl.createRenderbuffer()
-    const depthSamples = gl.createRenderbuffer()
-    if (!colorSamples || !depthSamples) throw new Error('Unable to allocate antialiasing buffers')
-    resources.push(() => { gl.deleteRenderbuffer(colorSamples); gl.deleteRenderbuffer(depthSamples) })
+    let targets: ReturnType<typeof createTargets> | null = null
+    function createTargets() {
+      const textures: WebGLTexture[] = []
+      const buffers: WebGLFramebuffer[] = []
+      const samples: WebGLRenderbuffer[] = []
+      const dispose = () => {
+        textures.forEach(value => gl.deleteTexture(value))
+        buffers.forEach(value => gl.deleteFramebuffer(value))
+        samples.forEach(value => gl.deleteRenderbuffer(value))
+      }
+      try {
+        for (let i = 0; i < 2; i++) {
+          const texture = gl.createTexture()
+          if (!texture) throw new Error('Unable to allocate scene texture')
+          textures.push(texture)
+          gl.bindTexture(gl.TEXTURE_2D, texture)
+          const filter = i === 0 ? gl.LINEAR : gl.NEAREST
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+
+          const framebuffer = gl.createFramebuffer()
+          if (!framebuffer) throw new Error('Unable to allocate scene framebuffer')
+          buffers.push(framebuffer)
+          const renderbuffer = gl.createRenderbuffer()
+          if (!renderbuffer) throw new Error('Unable to allocate antialiasing buffer')
+          samples.push(renderbuffer)
+        }
+        return {
+          sceneTexture: textures[0], sceneDepth: textures[1],
+          sceneBuffer: buffers[0], multisampleBuffer: buffers[1],
+          colorSamples: samples[0], depthSamples: samples[1], dispose,
+        }
+      } catch (error) {
+        dispose()
+        throw error
+      }
+    }
+    function releaseTargets() {
+      targets?.dispose()
+      targets = null
+    }
+    resources.push(releaseTargets)
     const colorCounts = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA8, gl.SAMPLES) as Int32Array)
     const depthCounts = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array)
     const samples = Math.max(0, ...colorCounts.filter(n => n <= 4 && depthCounts.includes(n)))
@@ -603,9 +637,9 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       options.onScreenBounds?.(left, top, right - left, bottom - top)
     }
     function requestDraw() {
-      if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(draw)
+      if (!disposed && !frame && !document.hidden) frame = requestFrame(draw)
     }
-    function resize() {
+    function prepareTargets() {
       const pixelBudget = laptopOpen ? 8_000_000 : 3_200_000
       const pixelRatio = Math.min(
         Math.max(window.devicePixelRatio || 1, laptopOpen ? 1.5 : 1),
@@ -614,9 +648,14 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       )
       const nextWidth = Math.max(1, Math.round(canvas.clientWidth * pixelRatio))
       const nextHeight = Math.max(1, Math.round(canvas.clientHeight * pixelRatio))
-      if (width === nextWidth && height === nextHeight) return
-      width = canvas.width = nextWidth
-      height = canvas.height = nextHeight
+      const sizeChanged = width !== nextWidth || height !== nextHeight
+      if (targets && !sizeChanged) return targets
+      targets ??= createTargets()
+      const { sceneTexture, sceneDepth, sceneBuffer, multisampleBuffer, colorSamples, depthSamples } = targets
+      if (sizeChanged) {
+        width = canvas.width = nextWidth
+        height = canvas.height = nextHeight
+      }
       gl.bindTexture(gl.TEXTURE_2D, sceneTexture)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       gl.bindTexture(gl.TEXTURE_2D, sceneDepth)
@@ -632,14 +671,17 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, buffer)
       }
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Unable to render antialiased room')
-      if (transition) transition.to = laptopOpen ? deskCamera() : orbitCamera()
-      else camera = laptopOpen ? deskCamera() : orbitCamera()
+      if (sizeChanged) {
+        if (transition) transition.to = laptopOpen ? deskCamera() : orbitCamera()
+        else camera = laptopOpen ? deskCamera() : orbitCamera()
+      }
+      return targets
     }
     function draw(now: number) {
       frame = 0
       if (disposed || document.hidden) return
       try {
-        resize()
+        const { sceneTexture, sceneDepth, sceneBuffer, multisampleBuffer } = prepareTargets()
         let completed = false
         if (transition) {
           const elapsed = now - transition.start
@@ -690,6 +732,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, multisampleBuffer)
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sceneBuffer)
         gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST)
+        gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT])
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         gl.disable(gl.DEPTH_TEST)
         gl.useProgram(postProgram)
@@ -723,6 +766,9 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         }
         if (completed) options.onLaptop()
         if (transition || lightingTransition || now - squishStart < 1400) requestDraw()
+        // The settled laptop displays the last composited frame. The full-size
+        // multisampled and resolved attachments are only needed during a redraw.
+        else if (laptopOpen) releaseTargets()
       } catch {
         dispose()
         options.onError()
@@ -858,7 +904,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     }
     function visibilityChanged() {
       if (document.hidden) {
-        cancelAnimationFrame(frame)
+        cancelFrame(frame)
         frame = 0
       } else requestDraw()
     }
@@ -894,16 +940,18 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       const response = await fetch(url, { signal: abort.signal })
       if (!response.ok) throw new Error('Unable to load room texture')
       const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
-      if (disposed) { bitmap.close(); return }
-      gl.activeTexture(gl.TEXTURE0)
-      gl.bindTexture(gl.TEXTURE_2D, target)
-      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      const size = { width: bitmap.width, height: bitmap.height }
-      bitmap.close()
-      return size
+      try {
+        if (disposed) return
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, target)
+        gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+        return { width: bitmap.width, height: bitmap.height }
+      } finally {
+        bitmap.close()
+      }
     }
     void loadTexture(wallpaperUrl, wallpaper).then(size => {
       if (disposed || !size) return

@@ -16,13 +16,18 @@ export function createRoomTerrain() {
     [grass, [108, 137, 73]], [soil, [118, 85, 57]], [stone, [116, 118, 103]],
     [stem, [80, 113, 57]], [cream, [239, 228, 190]], [gold, [220, 174, 69]], [pink, [189, 125, 118]],
   ]
+  const pixels = context.createImageData(atlas.width, atlas.height)
   for (const [tile, color] of colors) {
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const variation = (random(Math.floor(x / 4) + tile, Math.floor(y / 4)) - .5) * (tile === soil ? 16 : 9)
-      context.fillStyle = `rgb(${color.map(channel => Math.round(channel + variation)).join(',')})`
-      context.fillRect(tile % 8 * 64 + x, Math.floor(tile / 8) * 64 + y, 1, 1)
+      const offset = ((Math.floor(tile / 8) * 64 + y) * atlas.width + tile % 8 * 64 + x) * 4
+      pixels.data[offset] = Math.round(color[0] + variation)
+      pixels.data[offset + 1] = Math.round(color[1] + variation)
+      pixels.data[offset + 2] = Math.round(color[2] + variation)
+      pixels.data[offset + 3] = 255
     }
   }
+  context.putImageData(pixels, 0, 0)
   const vertices: number[] = []
   function face(points: Point[], normal: Point, tile: number, shade = 1) {
     const uv = [[0, 0], [1, 0], [1, 1], [0, 1]]
