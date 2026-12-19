@@ -41,7 +41,7 @@ with geometry changes. The manifest test detects stale geometry or a changed
 bake recipe. `ROOM_BAKE_SAMPLES` overrides the default 96 samples for experiments;
 run a fresh bake before denoising again.
 
-The lightmaps encode linear irradiance as `sqrt(light / 4)` in an untagged PNG;
+The lightmaps encode linear irradiance as `sqrt(light / 4)` in an untagged lossless WebP;
 the shader reconstructs it as `rgb * rgb * 4`. Browser image color conversion
 is disabled. Texture files are imported through Vite for content-hashed URLs
 and load only when the room module is opened. Static furniture should be rebaked
