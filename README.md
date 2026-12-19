@@ -345,6 +345,60 @@ The Silent Steps entrance and board use their own sound design:
 - Font: [Monocraft](https://github.com/IdreesInc/Monocraft) (SIL Open Font License).
 - Minecraft is a trademark of Mojang Studios. This project is not affiliated.
 
+## Performance audit
+
+Three cold Chromium 159.0.8154.6 runs per build on one Intel N100 Linux host with Intel Mesa graphics, at 1440 × 900 and DPR 1. The table shows medians for baseline `d86d02c` and optimized build `b148998`. RAM is summed proportional set size (PSS) across the Linux Chromium process tree. CPU is the sum from Chrome DevTools Protocol (CDP) process counters, expressed as a percentage of one logical core. FPS and frame time are based on browser animation-frame callbacks. [Per-run results](docs/performance/2026-12-19-intel-n100.json)
+
+| Scenario | Browser RAM (MiB) | FPS | Browser CPU (% of one core) | p95 frame time (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Overworld idle | 290.56 → 287.26 | 60.00 → 60.00 | 35.22 → 33.21 | 16.80 → 16.80 |
+| Scroll through all six biomes | 371.82 → 324.63 | 59.61 → 59.61 | 177.33 → 149.14 | 16.70 → 16.80 |
+| Personal Room opening | 771.70 → 530.61 | 42.77 → 45.66 | 126.32 → 111.08 | 16.80 → 16.70 |
+| Personal Room settled | 771.53 → 530.58 | 60.00 → 60.00 | 29.89 → 25.76 | 16.70 → 16.80 |
+| Fishing in the laptop | 609.37 → 513.63 | 60.00 → 60.00 | 55.68 → 51.44 | 16.80 → 16.80 |
+| Overworld after closing the room | 563.13 → 477.30 | 60.00 → 60.00 | 36.13 → 33.22 | 16.70 → 16.80 |
+
+| Scenario | JS heap (MiB) | DOM elements | Long tasks | Long-task time (ms) | GPU process CPU (% of one core) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Overworld idle | 5.79 → 5.78 | 447 → 447 | 0 → 0 | 0 → 0 | 14.92 → 14.11 |
+| Scroll through all six biomes | 5.39 → 6.83 | 446 → 446 | 0 → 0 | 0 → 0 | 76.66 → 84.46 |
+| Personal Room opening | 155.75 → 13.86 | 468 → 470 | 2 → 2 | 1,261 → 1,143 | 29.42 → 26.01 |
+| Personal Room settled | 155.77 → 13.88 | 468 → 470 | 0 → 0 | 0 → 0 | 9.95 → 8.73 |
+| Fishing in the laptop | 10.36 → 21.57 | 514 → 516 | 0 → 0 | 0 → 0 | 26.59 → 25.30 |
+| Overworld after closing the room | 10.59 → 21.82 | 447 → 449 | 0 → 0 | 0 → 0 | 15.37 → 14.53 |
+
+- The 30–50% RAM goal was reached during room opening and while the room was settled (31.2%). RAM fell 12.7% across the biome tour and 15.7% during embedded fishing. Overworld idle fell 1.1%.
+- During the biome tour, median renderer task time fell from 1,876 to 940 ms. Script time fell from 319 to 100 ms and style recalculation from 1,097 to 255 ms. Layout increased from 18 to 38 ms as neighboring sections were fitted on demand. GPU process CPU rose 10.2% during the tour while browser CPU fell 15.9%. GPU process CPU measures CPU time spent in that process. GPU time and VRAM require a separate hardware profiler.
+- The initial resource transfer fell from 1,380 to 1,193 KiB (13.5%) and initial script transfer from 669 to 591 KiB (11.7%). The full tour through embedded fishing transferred 3,084 → 2,667 KiB while requests increased from 24 to 26. The local harness sends uncompressed HTTP responses, so production transfer sizes can differ.
+- Room initialization remains the largest stall. It accumulated 1,143 ms across two median long tasks, and the median measured rate during opening was 45.66 FPS. Steady Overworld, Personal Room, and embedded fishing sustained approximately 60 FPS on this host. JavaScript heap figures are point-in-time readings before forced collection. In a separate test with three room and fishing visits, forced collection returned to 652 baseline and 654 optimized DOM nodes and 209 listeners on each close. Retained heap after the third close was 5.51 MiB baseline and 5.56 MiB optimized.
+
+### Changes and trade-offs
+
+- Scrolling updates the progress bar, debug coordinate, and two active seam layers directly. React updates when the selected biome changes. Distant biomes use browser render containment, with a one-viewport preload margin and explicit preparation for keyboard, focus, and hotbar jumps. Their DOM remains mounted so local state, keyboard navigation, and assistive technology can still reach it.
+- Canvas scenes, the room renderer, and audio ramps share a frame scheduler. Static thumbnails release their terrain backing surfaces after painting. Fishing and brewing repaint on state changes in reduced-motion mode. Gameplay timers and normal-motion animation cadence are preserved.
+- The room writes mesh and UV data directly into Float32 buffers and fills the procedural atlases in batches. The worker loader bounds its pose cache and reuses its vertex upload array. WebGL releases the laptop's offscreen render targets after the camera settles and recreates them at the same size and sample count on the next redraw. The last composited room frame stays visible.
+- The room starts preloading the separate minigame bundle during its existing loader. Vite continues to fingerprint imported assets for HTTP cache reuse. The two 2048 × 2048 baked lightmaps use lossless WebP, saving 431,457 bytes (27.3%). Their decoded RGB bytes match the original PNGs. The room's 379,038 visible vertices, lightmap UVs, and both procedural atlas pixel buffers also matched byte for byte.
+- The existing Canvas 2D, WebGL 2, and OffscreenCanvas worker paths keep their respective rendering duties. V8 timing and renderer task timing are collected separately from browser process CPU. The measured costs favor reducing layout and rendering work. Rust/Wasm would leave image decoding, layout, compositing, and WebGL calls on the existing paths, so the implementation retains JavaScript and TypeScript.
+
+### Reproduction
+
+Build the baseline at `d86d02c` and the optimized application with the same Node and lockfile. Install Chromium with `npx playwright install chromium` if needed. Set both public Supabase variables to empty when building the benchmark copies to use the bundled portfolio content. The harness serves a local jukebox fixture, uses a fresh Chromium process for each repetition, and writes the runs and summary to `benchmark.json`. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if using an existing Chromium installation instead of the Playwright-managed browser.
+
+```bash
+# Build the baseline into /tmp/portfolio-before and the optimized build into /tmp/portfolio-after.
+VITE_SUPABASE_URL='' VITE_SUPABASE_ANON_KEY='' npm run build -- --outDir /tmp/portfolio-before
+
+# Run both builds using the scripts from the optimized checkout.
+PERF_GPU=1 node scripts/perf/benchmark.mjs /tmp/portfolio-before /tmp/results-before 3
+PERF_GPU=1 node scripts/perf/benchmark.mjs /tmp/portfolio-after /tmp/results-after 3
+PERF_GPU=1 node scripts/perf/regression.mjs /tmp/portfolio-before /tmp/screens-before
+PERF_GPU=1 node scripts/perf/regression.mjs /tmp/portfolio-after /tmp/screens-after
+```
+
+The screenshot script covers the six biomes, the Cave–Deep Dark seam, room lighting in both modes, and the laptop on desktop and mobile viewports. It also exercises state preservation, achievement collection, all minigame launches, the diary and music dialogs, object inspection, the Credits afterword, and entry to Discovery from a local achievement fixture. Repository tests separately cover gameplay, saved-state migrations, assets, media cleanup, diary validation, and the server handlers.
+
+On Intel Mesa, 17 of 20 before/after screenshots matched exactly. The remaining three room screenshots differed by 5, 11, or 27 pixels around the plush. Repeated captures of the original build also varied in that area. The desktop and mobile screenshot runs use the same scene settings apart from device scale and input emulation.
+
 ## Deploy
 
 - **Netlify**: `netlify.toml` already contains the build command + SPA redirect.
