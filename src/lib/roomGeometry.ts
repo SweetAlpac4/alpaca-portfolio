@@ -95,7 +95,7 @@ export function createRoomGeometry() {
   context.putImageData(pixels, 0, 0)
 
   // A second, non-overlapping UV set stores offline Cycles illumination.
-  const lightUvs = new Float32Writer(380_000 * 2)
+  const lightUvs = new Float32Writer(115_000 * 2)
   const lightmapSize = 2048
   const shelves: { x: number; y: number; height: number }[] = []
   function island(width: number, height: number) {
@@ -110,8 +110,26 @@ export function createRoomGeometry() {
     if (y + h + 3 > lightmapSize) throw new Error('Room lightmap atlas is full')
     return (u: number, v: number) => [(x + u * (w - 1) + .5) / lightmapSize, (y + v * (h - 1) + .5) / lightmapSize]
   }
-  const vertices = new Float32Writer(380_000 * 11)
-  const roof: number[] = []
+  const vertices = new Float32Writer(115_000 * 11)
+  // Only share vertices within a surface. Face normals, material boundaries
+  // and the two sides of a UV seam must remain distinct.
+  const indices = new Uint32Array(380_000)
+  let count = 0
+  function grid(rows: number, columns: number, emit: (row: number, column: number) => void) {
+    const base = vertices.length / 11
+    for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) emit(i, j)
+    for (let i = 0; i < rows - 1; i++) for (let j = 0; j < columns - 1; j++) {
+      const a = base + i * columns + j
+      const b = a + columns
+      indices[count++] = a
+      indices[count++] = b
+      indices[count++] = b + 1
+      indices[count++] = a
+      indices[count++] = b + 1
+      indices[count++] = a + 1
+    }
+  }
+
   function box(x: number, y: number, z: number, width: number, height: number, depth: number, material: string, options: BoxOptions = {}) {
     const left = x - width / 2
     const right = x + width / 2
@@ -127,7 +145,6 @@ export function createRoomGeometry() {
       { points: [[right, bottom, front], [right, top, front], [left, top, front], [left, bottom, front]], normal: [0, 0, 1], width, height },
       { points: [[left, bottom, back], [left, top, back], [right, top, back], [right, bottom, back]], normal: [0, 0, -1], width, height },
     ]
-    const destination = options.shadowOnly ? roof : vertices
     for (const face of faces) {
       const lightUv = options.shadowOnly ? null : island(face.width, face.height)
       const u = options.singleTile ? 1 : face.width
@@ -136,20 +153,30 @@ export function createRoomGeometry() {
         ? [[0, v], [0, 0], [u, 0], [u, v]]
         : [[0, v], [u, v], [u, 0], [0, 0]]
       const radius = options.singleTile || options.shadowOnly ? 0 : Math.min(.035, width * .12, height * .18, depth * .12)
+      const [origin, across, , down] = face.points
+      const [uv0, uv1, , uv3] = coordinates
       function vertex(a: number, b: number) {
-        const point = face.points[0].map((c, axis) => c + (face.points[1][axis] - c) * a + (face.points[3][axis] - c) * b) as Point
-        let normal = face.normal
+        let px = origin[0] + (across[0] - origin[0]) * a + (down[0] - origin[0]) * b
+        let py = origin[1] + (across[1] - origin[1]) * a + (down[1] - origin[1]) * b
+        let pz = origin[2] + (across[2] - origin[2]) * a + (down[2] - origin[2]) * b
+        let [nx, ny, nz] = face.normal
         if (radius > 0) {
-          const inner = point.map((c, axis) => Math.max([left,bottom,back][axis] + radius, Math.min([right,top,front][axis] - radius, c)))
-          const delta = point.map((c, axis) => c - inner[axis])
-          const length = Math.hypot(...delta)
-          normal = delta.map(c => c / length) as Point
-          point.forEach((_, axis) => { point[axis] = inner[axis] + normal[axis] * radius })
+          const ix = Math.max(left + radius, Math.min(right - radius, px))
+          const iy = Math.max(bottom + radius, Math.min(top - radius, py))
+          const iz = Math.max(back + radius, Math.min(front - radius, pz))
+          const length = Math.hypot(px - ix, py - iy, pz - iz)
+          nx = (px - ix) / length
+          ny = (py - iy) / length
+          nz = (pz - iz) / length
+          px = ix + nx * radius
+          py = iy + ny * radius
+          pz = iz + nz * radius
         }
-        const uv = coordinates[0].map((c, axis) => c + (coordinates[1][axis] - c) * a + (coordinates[3][axis] - c) * b)
-        const floorOcclusion = .84 + .16 * Math.min(1, Math.max(0, point[1]) / .8)
-        const wallOcclusion = .9 + .1 * Math.min(1, Math.min(point[0] + 4.1, point[2] + 3.6) / .7)
-        destination.push(...point, ...normal, ...uv, materials[material], floorOcclusion * wallOcclusion, options.emissive ?? 0)
+        const s = uv0[0] + (uv1[0] - uv0[0]) * a + (uv3[0] - uv0[0]) * b
+        const t = uv0[1] + (uv1[1] - uv0[1]) * a + (uv3[1] - uv0[1]) * b
+        const floorOcclusion = .84 + .16 * Math.min(1, Math.max(0, py) / .8)
+        const wallOcclusion = .9 + .1 * Math.min(1, Math.min(px + 4.1, pz + 3.6) / .7)
+        vertices.push(px, py, pz, nx, ny, nz, s, t, materials[material], floorOcclusion * wallOcclusion, options.emissive ?? 0)
         if (lightUv) lightUvs.push(...lightUv(b, a))
       }
       // Keep broad faces flat; tessellate only a narrow rounded rim.
@@ -157,9 +184,7 @@ export function createRoomGeometry() {
       const edgeB = Math.hypot(...face.points[3].map((c, axis) => c - face.points[0][axis]))
       const steps = (edge: number) => radius ? [0, radius * .293 / edge, radius / edge, 1 - radius / edge, 1 - radius * .293 / edge, 1] : [0, 1]
       const aa = steps(edgeA), bb = steps(edgeB)
-      for (let i = 0; i < aa.length - 1; i++) for (let j = 0; j < bb.length - 1; j++) {
-        for (const [a, b] of [[i,j], [i+1,j], [i+1,j+1], [i,j], [i+1,j+1], [i,j+1]]) vertex(aa[a], bb[b])
-      }
+      grid(aa.length, bb.length, (i, j) => vertex(aa[i], bb[j]))
     }
   }
 
@@ -192,8 +217,6 @@ export function createRoomGeometry() {
   box(-3.78, 1.46, 0, .5, .15, 3.35, 'oak')
   box(-3.91, .97, 0, .2, .13, 7, 'trim')
 
-  // A roof participates in shadows while the camera sees the cutaway interior.
-  box(0, 4.3, 0, 8.5, .22, 7.5, 'timber', { shadowOnly: true })
 
   // Bed and nightstand.
   for (const x of [-3.2, -1.5]) {
@@ -311,9 +334,7 @@ export function createRoomGeometry() {
     vertices.push(...p.point, ...p.normal, p.nx, p.ny, materials.plushGreen, 1, 0)
     lightUvs.push(...bodyLightUv(b / (Math.PI * 2), a / Math.PI))
   }
-  for (let a = 0; a < 48; a++) for (let b = 0; b < 72; b++) {
-    for (const [i,j] of [[a,b],[a+1,b],[a+1,b+1],[a,b],[a+1,b+1],[a,b+1]]) plushVertex(i / 48 * Math.PI, j / 72 * Math.PI * 2)
-  }
+  grid(49, 73, (i, j) => plushVertex(i / 48 * Math.PI, j / 72 * Math.PI * 2))
   // Apply the plush transform in double precision before the only Float32 write.
   function part(x: number, y: number, z: number, rx: number, ry: number, rz: number, material: string) {
     const lightUv = island(Math.PI * (rx + rz), Math.PI * ry)
@@ -327,9 +348,7 @@ export function createRoomGeometry() {
       vertices.push(...point, normalX * cos + normalZ * sin, normalY, -normalX * sin + normalZ * cos, .5, .5, materials[material], 1, 0)
       lightUvs.push(...lightUv(longitude / 24, latitude / 16))
     }
-    for (let a = 0; a < 16; a++) for (let b = 0; b < 24; b++) {
-      for (const [i, j] of [[a,b], [a+1,b], [a+1,b+1], [a,b], [a+1,b+1], [a,b+1]]) vertex(i, j)
-    }
+    grid(17, 25, vertex)
   }
   // Short, tapered fleece tufts affect the silhouette as well as the shading.
   // Deterministic placement keeps the model stable between room visits.
@@ -346,6 +365,7 @@ export function createRoomGeometry() {
     const height = .008 + random() * .012
     for (const side of [-1, 1, 0]) {
       const point = p.point.map((c, axis) => c + (side ? tangent[axis] / len * width * side : n[axis] * height))
+      indices[count++] = vertices.length / 11
       vertices.push(...point, ...n, p.nx, p.ny, materials.plushFur, .88 + random() * .12, 0)
       lightUvs.push(...bodyLightUv((i * 2.399963 % (Math.PI * 2)) / (Math.PI * 2), Math.acos(ny) / Math.PI))
     }
@@ -394,9 +414,12 @@ export function createRoomGeometry() {
   box(-2.35, 2.75, -3.25, 1.43, .95, .02, 'mountain', { singleTile: true })
   box(-2.35, 2.75, -3.237, 1.50, .035, .02, 'trim')
 
-  const visibleVertexCount = vertices.length / 11
-  for (const coordinate of roof) vertices.push(coordinate)
+  const visibleVertexCount = count
+  // A roof participates in shadows while the camera sees the cutaway interior.
+  box(0, 4.3, 0, 8.5, .22, 7.5, 'timber', { shadowOnly: true })
+  if (count > indices.length) throw new Error('Room index buffer is full')
   return {
+    indices: indices.subarray(0, count),
     vertices: vertices.view(),
     visibleVertexCount,
     lightUvs: lightUvs.view(),
@@ -419,8 +442,7 @@ class Float32Writer {
       grown.set(this.buffer)
       this.buffer = grown
     }
-    this.buffer.set(values, this.length)
-    this.length += values.length
+    for (let i = 0; i < values.length; i++) this.buffer[this.length++] = values[i]
   }
 
   view() {

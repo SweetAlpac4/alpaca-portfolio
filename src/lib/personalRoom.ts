@@ -455,11 +455,12 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     resources.push(() => gl.deleteFramebuffer(value))
     return value
   }
-  function uploadMesh(vertices: Float32Array, lightUvs: Float32Array) {
+  function uploadMesh(vertices: Float32Array, lighting?: { lightUvs: Float32Array; indices: Uint32Array }) {
     const vao = gl.createVertexArray()
     const buffer = gl.createBuffer()
+    if (vao) resources.push(() => gl.deleteVertexArray(vao))
+    if (buffer) resources.push(() => gl.deleteBuffer(buffer))
     if (!vao || !buffer) throw new Error('Unable to allocate room geometry')
-    resources.push(() => { gl.deleteVertexArray(vao); gl.deleteBuffer(buffer) })
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
@@ -468,17 +469,22 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       gl.enableVertexAttribArray(location)
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 44, offset * 4)
     })
+    if (!lighting) return { vao, count: vertices.length / 11 }
+    const elements = gl.createBuffer()
+    if (!elements) throw new Error('Unable to allocate room indices')
+    resources.push(() => gl.deleteBuffer(elements))
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lighting.indices, gl.STATIC_DRAW)
     const lightBuffer = gl.createBuffer()
     if (!lightBuffer) throw new Error('Unable to allocate lightmap coordinates')
     resources.push(() => gl.deleteBuffer(lightBuffer))
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer)
-    // The shadow-only roof is appended after the visible vertices.
-    const coordinates = new Float32Array(vertices.length / 11 * 2)
-    coordinates.set(lightUvs)
-    gl.bufferData(gl.ARRAY_BUFFER, coordinates, gl.STATIC_DRAW)
+    // Only the scene pass uses this attribute. Shadow-only indices are drawn
+    // with a position-only shader, so no extra roof UVs are needed.
+    gl.bufferData(gl.ARRAY_BUFFER, lighting.lightUvs, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(6)
     gl.vertexAttribPointer(6, 2, gl.FLOAT, false, 8, 0)
-    return { vao, count: vertices.length / 11 }
+    return { vao, count: lighting.indices.length }
   }
   function matrix(program: WebGLProgram, name: string, value: Float32Array) {
     gl.uniformMatrix4fv(gl.getUniformLocation(program, name), false, value)
@@ -499,10 +505,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const sceneProgram = shaderProgram(vertexSource, fragmentSource)
     const shadowProgram = shaderProgram(depthVertexSource, depthFragmentSource)
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
-    const { vertices, visibleVertexCount, lightUvs, atlas: materialAtlas } = createRoomGeometry()
-    const mesh = uploadMesh(vertices, lightUvs)
+    const { vertices, visibleVertexCount, indices, lightUvs, atlas: materialAtlas } = createRoomGeometry()
+    const mesh = uploadMesh(vertices, { indices, lightUvs })
     const terrain = createRoomTerrain()
-    const terrainMesh = uploadMesh(terrain.vertices, new Float32Array(0))
+    const terrainMesh = uploadMesh(terrain.vertices)
     const objects = ROOM_HOTSPOTS.map(hotspot => {
       const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry(), requestDraw)
       resources.push(renderer.dispose)
@@ -532,7 +538,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.useProgram(shadowProgram)
     matrix(shadowProgram, 'viewProjection', lightProjection)
     gl.bindVertexArray(mesh.vao)
-    gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(terrainMesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
     for (const { hotspot, renderer } of objects) renderer.draw(lightProjection, hotspot.position, hotspot.scale, 0, 0, SUN, false)
@@ -722,7 +728,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         bindTexture(sceneProgram, 'atlas', atlas, 0)
         bindTexture(sceneProgram, 'shadowMap', shadowTexture, 1)
         gl.bindVertexArray(mesh.vao)
-        gl.drawArrays(gl.TRIANGLES, 0, visibleVertexCount)
+        gl.drawElements(gl.TRIANGLES, visibleVertexCount, gl.UNSIGNED_INT, 0)
         scalar(sceneProgram, 'bakedReady', 0)
         bindTexture(sceneProgram, 'atlas', terrainAtlas, 0)
         gl.bindVertexArray(terrainMesh.vao)

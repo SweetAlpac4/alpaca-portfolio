@@ -11,7 +11,9 @@ try {
   await page.goto(origin)
   const data = await page.evaluate(async () => {
     const { createRoomGeometry } = await import('/src/lib/roomGeometry.ts')
+    const { expand } = await import('/scripts/room/expand.mjs')
     const mesh = createRoomGeometry()
+    const indices = mesh.indices.subarray(0, mesh.visibleVertexCount)
     const encode = array => {
       const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
       let binary = ''
@@ -20,7 +22,7 @@ try {
     }
     const ctx = mesh.atlas.getContext('2d')
     const colors = Array.from({ length: 38 }, (_, i) => Array.from(ctx.getImageData(i % 8 * 64 + 32, Math.floor(i / 8) * 64 + 32, 1, 1).data).slice(0, 3))
-    return { vertices: encode(mesh.vertices.subarray(0, mesh.visibleVertexCount * 11)), uv: encode(mesh.lightUvs), count: mesh.visibleVertexCount, size: mesh.lightmapSize, colors }
+    return { vertices: encode(expand(mesh.vertices, indices, 11)), uv: encode(expand(mesh.lightUvs, indices, 2)), count: mesh.visibleVertexCount, size: mesh.lightmapSize, colors }
   })
   await writeFile(`${destination}/vertices.bin`, Buffer.from(data.vertices, 'base64'))
   await writeFile(`${destination}/uv.bin`, Buffer.from(data.uv, 'base64'))
