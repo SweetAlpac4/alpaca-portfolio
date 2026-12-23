@@ -6,7 +6,7 @@ import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
 import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
 import { createRoomTerrain } from './roomTerrain'
 import { ROOM_HOTSPOTS, type RoomHotspotId } from './roomHotspots'
-import { createRoomObjectRenderer } from './roomObjectRenderer'
+import { createRoomObjectRenderer, type RoomObjectGeometry } from './roomObjectRenderer'
 
 export type RoomLighting = 'sunset' | 'night'
 export type RoomRenderer = {
@@ -400,7 +400,37 @@ void main() {
 }`
 
 /** A self-contained, on-demand WebGL scene. Resources belong to this room instance. */
-export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptions): RoomRenderer {
+type PreparedMesh = {
+  room: ReturnType<typeof createRoomGeometry>
+  terrain: ReturnType<typeof createRoomTerrain>
+  objects: (RoomObjectGeometry | null)[]
+}
+
+// Terminating the one-shot worker also releases its temporary geometry arrays.
+// Unsupported or blocked workers fall back to the same generators on the main thread.
+export async function prepareRoomMesh(signal: AbortSignal): Promise<PreparedMesh | undefined> {
+  if (signal.aborted || typeof Worker === 'undefined') return
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./roomMesh.worker.ts', import.meta.url), { type: 'module' })
+  } catch { return }
+  return new Promise(resolve => {
+    const cancel = () => finish()
+    const timeout = window.setTimeout(cancel, 3000)
+    function finish(mesh?: PreparedMesh) {
+      window.clearTimeout(timeout)
+      signal.removeEventListener('abort', cancel)
+      worker.terminate()
+      resolve(mesh)
+    }
+    signal.addEventListener('abort', cancel)
+    worker.onerror = event => { event.preventDefault(); cancel() }
+    worker.onmessageerror = cancel
+    worker.onmessage = event => finish(event.data)
+  })
+}
+
+export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptions, prepared?: PreparedMesh): RoomRenderer {
   const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' })
   if (!context) throw new Error('WebGL 2 is unavailable')
   const gl = context
@@ -513,24 +543,23 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     const sceneProgram = shaderProgram(vertexSource, fragmentSource)
     const shadowProgram = shaderProgram(depthVertexSource, depthFragmentSource)
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
-    const { vertices, visibleVertexCount, indices, lightUvs, atlas: materialAtlas } = createRoomGeometry()
+    const { vertices, visibleVertexCount, indices, lightUvs, atlas: materialAtlas } = prepared?.room ?? createRoomGeometry()
     const mesh = uploadMesh(vertices, { indices, lightUvs })
-    const terrain = createRoomTerrain()
+    const terrain = prepared?.terrain ?? createRoomTerrain()
     const terrainMesh = uploadMesh(terrain.vertices)
-    const objects = ROOM_HOTSPOTS.map(hotspot => {
-      const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry(), requestDraw)
+    const objects = ROOM_HOTSPOTS.map((hotspot, index) => {
+      const renderer = createRoomObjectRenderer(gl, prepared?.objects[index] ?? hotspot.createGeometry(), requestDraw)
       resources.push(renderer.dispose)
       return { hotspot, renderer }
     })
     const terrainAtlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, terrain.atlas)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, terrain.atlas)
     const atlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
-    terrain.atlas.width = materialAtlas.width = 0
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
     const shadowTexture = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
     const shadowBuffer = framebuffer()

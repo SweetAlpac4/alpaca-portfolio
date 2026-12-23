@@ -65,7 +65,9 @@ export function PersonalRoom({ current, onClose }: Props) {
       setStatus('unavailable')
       setView(current => current === 'approaching' ? 'laptop' : current)
     }
-    void import('../lib/personalRoom').then(({ createPersonalRoom }) => {
+    const mesh = new AbortController()
+    void import('../lib/personalRoom').then(async ({ createPersonalRoom, prepareRoomMesh }) => {
+      const prepared = await prepareRoomMesh(mesh.signal)
       if (disposed || !canvas.current) return
       renderer.current = createPersonalRoom(canvas.current, {
         onReady: () => {
@@ -102,10 +104,11 @@ export function PersonalRoom({ current, onClose }: Props) {
           style.setProperty('--screen-width', `${width}px`)
           style.setProperty('--screen-height', `${height}px`)
         },
-      })
+      }, prepared)
     }).catch(fail)
     return () => {
       disposed = true
+      mesh.abort()
       window.clearTimeout(readyTimer)
       renderer.current?.dispose()
       renderer.current = null

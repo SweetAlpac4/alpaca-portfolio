@@ -14,11 +14,7 @@ export function createRoomGeometry() {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const atlas = document.createElement('canvas')
-  atlas.width = atlas.height = 512
-  const context = atlas.getContext('2d')
-  if (!context) throw new Error('Room texture canvas is unavailable')
-  const pixels = context.createImageData(atlas.width, atlas.height)
+  const atlas = new Uint8ClampedArray(512 * 512 * 4)
   const materials: Record<string, number> = {}
 
   function texture(name: string, base: Color, pattern?: TexturePattern) {
@@ -30,11 +26,11 @@ export function createRoomGeometry() {
       for (let x = 0; x < 64; x++) {
         const color = pattern ? pattern(x / 4, y / 4, base) : base
         const noise = (random() - .5) * 1.3
-        const offset = ((originY + y) * atlas.width + originX + x) * 4
-        pixels.data[offset] = Math.round(color[0] + noise)
-        pixels.data[offset + 1] = Math.round(color[1] + noise)
-        pixels.data[offset + 2] = Math.round(color[2] + noise)
-        pixels.data[offset + 3] = 255
+        const offset = ((originY + y) * 512 + originX + x) * 4
+        atlas[offset] = Math.round(color[0] + noise)
+        atlas[offset + 1] = Math.round(color[1] + noise)
+        atlas[offset + 2] = Math.round(color[2] + noise)
+        atlas[offset + 3] = 255
       }
     }
   }
@@ -92,7 +88,6 @@ export function createRoomGeometry() {
   texture('plushFur', [67, 158, 65])
   for (let i = 0; i < 5; i++) texture(`plank${i}`, [151 + i * 3, 126 + i * 3, 94 + i * 2], wood)
 
-  context.putImageData(pixels, 0, 0)
 
   // A second, non-overlapping UV set stores offline Cycles illumination.
   const lightUvs = new Float32Writer(115_000 * 2)
@@ -424,7 +419,7 @@ export function createRoomGeometry() {
     visibleVertexCount,
     lightUvs: lightUvs.view(),
     lightmapSize,
-    atlas,
+    atlas: new Uint8Array(atlas.buffer),
   }
 }
 

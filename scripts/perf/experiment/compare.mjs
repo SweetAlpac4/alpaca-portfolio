@@ -22,10 +22,6 @@ const variant = (source.slice(0, start) + `
   .replace('const indices = new Uint32Array(380_000)', 'let cursor = 0')
   .replace('indices: indices.subarray', 'indices: (generate(cursor / 4), indices).subarray')
 const candidate = await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(variant)).toString('base64'))
-globalThis.document = { createElement: () => ({ getContext: () => ({
-  createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  putImageData() {},
-}) }) }
 const started = performance.now()
 const { instance: { exports: wasm } } = await WebAssembly.instantiate(bytes)
 const inputs = new Uint32Array(wasm.memory.buffer, wasm.grids(), 4096 * 4)
