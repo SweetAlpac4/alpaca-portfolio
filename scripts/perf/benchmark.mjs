@@ -229,6 +229,20 @@ async function cycles(page, target, session, errors) {
     console.log(JSON.stringify(sample))
   }
   await writeFile(join(output, 'cycles.json'), JSON.stringify(samples, null, 2) + '\n')
+  if (process.env.PERF_PRESSURE === '1') {
+    // Diagnostic only, after all measured visits. Chromium may evict native caches.
+    const snapshot = async () => ({
+      ...((await processSample(session)).totals),
+      ...await target.send('Runtime.getHeapUsage'),
+    })
+    const collected = await snapshot()
+    await pause(5000)
+    const idle = await snapshot()
+    await session.send('Memory.simulatePressureNotification', { level: 'critical' })
+    await pause(2000)
+    const pressure = await snapshot()
+    await writeFile(join(output, 'pressure.json'), JSON.stringify({ collected, idle, pressure }, null, 2) + '\n')
+  }
   assert.deepEqual(errors, [])
   for (const sample of samples) {
     assert.equal(sample.workers, 0)
@@ -263,6 +277,10 @@ async function run(index) {
       for (const biome of [1, 2, 3, 4, 5]) await move(page, biome)
     })
     const tourAssets = await assets(page)
+    if (process.env.PERF_TOUR_ONLY === '1') {
+      assert.deepEqual(errors, [])
+      return { load, home, scroll, startAssets, tourAssets }
+    }
     await move(page, 0)
     const roomEntry = await sample(page, target, session, async () => {
       await page.keyboard.press('m')
