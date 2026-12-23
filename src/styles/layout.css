@@ -1267,3 +1267,9 @@ button.hero__role:hover {
     background: linear-gradient(var(--biome-seam-edge), #111013 0%, transparent 48%);
   }
 }
+
+/* Leave gameplay, unlock transitions and the timed credits roll independent. */
+:is(.world[data-covered], .biome[data-offscreen]) :is(.artifact__icon, .scroll-hint, .stars),
+:is(.world[data-covered], .biome[data-offscreen]) .artifact::before {
+  animation-play-state: paused;
+}
