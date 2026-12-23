@@ -414,6 +414,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     disposed = true
     cancelFrame(frame)
     resources.splice(0).reverse().forEach(release => release())
+    canvas.width = canvas.height = 0
     if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 
@@ -486,19 +487,26 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.vertexAttribPointer(6, 2, gl.FLOAT, false, 8, 0)
     return { vao, count: lighting.indices.length }
   }
+  const locations = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>()
+  function uniform(program: WebGLProgram, name: string) {
+    let cache = locations.get(program)
+    if (!cache) locations.set(program, cache = new Map())
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(program, name))
+    return cache.get(name) ?? null
+  }
   function matrix(program: WebGLProgram, name: string, value: Float32Array) {
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, name), false, value)
+    gl.uniformMatrix4fv(uniform(program, name), false, value)
   }
   function vector(program: WebGLProgram, name: string, value: Vector3) {
-    gl.uniform3fv(gl.getUniformLocation(program, name), value)
+    gl.uniform3fv(uniform(program, name), value)
   }
   function scalar(program: WebGLProgram, name: string, value: number) {
-    gl.uniform1f(gl.getUniformLocation(program, name), value)
+    gl.uniform1f(uniform(program, name), value)
   }
   function bindTexture(program: WebGLProgram, name: string, value: WebGLTexture, unit: number) {
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, value)
-    gl.uniform1i(gl.getUniformLocation(program, name), unit)
+    gl.uniform1i(uniform(program, name), unit)
   }
 
   try {
@@ -522,6 +530,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
+    terrain.atlas.width = materialAtlas.width = 0
     const shadowTexture = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
     const shadowBuffer = framebuffer()
@@ -541,6 +550,9 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(terrainMesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
+    // Object programs have a sampler on unit zero. Sampling the attached
+    // depth texture would invalidate their draws even with labels disabled.
+    gl.bindTexture(gl.TEXTURE_2D, atlas)
     for (const { hotspot, renderer } of objects) renderer.draw(lightProjection, hotspot.position, hotspot.scale, 0, 0, SUN, false)
 
     const dayLighting = texture()
@@ -589,7 +601,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         throw error
       }
     }
+    let idleRelease: number | undefined
     function releaseTargets() {
+      window.clearTimeout(idleRelease)
+      idleRelease = undefined
       targets?.dispose()
       targets = null
     }
@@ -643,7 +658,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       options.onScreenBounds?.(left, top, right - left, bottom - top)
     }
     function requestDraw() {
-      if (!disposed && !frame && !document.hidden) frame = requestFrame(draw)
+      // The loading overlay hides the canvas until lighting resolves or times out.
+      if (disposed || frame || document.hidden || !lightingSettled) return
+      window.clearTimeout(idleRelease)
+      frame = requestFrame(draw)
     }
     function prepareTargets() {
       const pixelBudget = laptopOpen ? 8_000_000 : 3_200_000
@@ -719,7 +737,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(sceneProgram, 'eye', camera.eye)
         scalar(sceneProgram, 'night', night)
         bindTexture(sceneProgram, 'wallpaper', wallpaper, 4)
-        gl.uniform2f(gl.getUniformLocation(sceneProgram, 'wallpaperFit'), ...wallpaperFit)
+        gl.uniform2f(uniform(sceneProgram, 'wallpaperFit'), ...wallpaperFit)
         const squishAge = (now - squishStart) / 1000
         scalar(sceneProgram, 'squish', motion.matches ? 0 : Math.exp(-squishAge * 5) * Math.sin(squishAge * 19))
         scalar(sceneProgram, 'bakedReady', bakedReady)
@@ -752,7 +770,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(postProgram, 'cameraForward', forward)
         vector(postProgram, 'cameraRight', right)
         vector(postProgram, 'cameraUp', cross(right, forward))
-        gl.uniform2f(gl.getUniformLocation(postProgram, 'resolution'), width, height)
+        gl.uniform2f(uniform(postProgram, 'resolution'), width, height)
         scalar(postProgram, 'night', night)
         gl.bindVertexArray(null)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -772,9 +790,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         }
         if (completed) options.onLaptop()
         if (transition || lightingTransition || now - squishStart < 1400) requestDraw()
-        // The settled laptop displays the last composited frame. The full-size
-        // multisampled and resolved attachments are only needed during a redraw.
+        // Keep the composited frame, not the offscreen attachments. Allow short
+        // pauses between drag events without reallocating the targets.
         else if (laptopOpen) releaseTargets()
+        else idleRelease = window.setTimeout(releaseTargets, 500)
       } catch {
         dispose()
         options.onError()
@@ -912,6 +931,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       if (document.hidden) {
         cancelFrame(frame)
         frame = 0
+        releaseTargets()
       } else requestDraw()
     }
     const observer = new ResizeObserver(requestDraw)
