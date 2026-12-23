@@ -11,11 +11,10 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
   const glass = geometry instanceof Float32Array ? new Float32Array(0) : geometry.glass
   const label = geometry instanceof Float32Array ? undefined : geometry.label
   const labelVertices = label?.vertices ?? new Float32Array(0)
-  const glassStart = (opaque.length + labelVertices.length) / 9
-  const vertices = new Float32Array(opaque.length + labelVertices.length + glass.length)
-  vertices.set(opaque)
-  vertices.set(labelVertices, opaque.length)
-  vertices.set(glass, opaque.length + labelVertices.length)
+  const opaqueCount = opaque.length / 9
+  const labelCount = labelVertices.length / 9
+  const glassCount = glass.length / 9
+  const glassStart = opaqueCount + labelCount
   const resources: (() => void)[] = []
   let disposed = false
   const dispose = () => { disposed = true; resources.splice(0).reverse().forEach(release => release()) }
@@ -103,7 +102,14 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
     if (!vao || !buffer) throw new Error('Unable to allocate object mesh')
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
+    // Upload directly into the final ranges. Draw closures keep only counts.
+    if (!labelCount && !glassCount) gl.bufferData(gl.ARRAY_BUFFER, opaque, gl.STATIC_DRAW)
+    else {
+      gl.bufferData(gl.ARRAY_BUFFER, (glassStart + glassCount) * 36, gl.STATIC_DRAW)
+      if (opaqueCount) gl.bufferSubData(gl.ARRAY_BUFFER, 0, opaque)
+      if (labelCount) gl.bufferSubData(gl.ARRAY_BUFFER, opaque.byteLength, labelVertices)
+      if (glassCount) gl.bufferSubData(gl.ARRAY_BUFFER, glassStart * 36, glass)
+    }
     for (let i=0;i<3;i++) {
       gl.enableVertexAttribArray(i)
       gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)
@@ -115,8 +121,8 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
       if (uvBuffer) resources.push(()=>gl.deleteBuffer(uvBuffer))
       if (labelTexture) resources.push(()=>gl.deleteTexture(labelTexture))
       if (!uvBuffer || !labelTexture) throw new Error('Unable to allocate object label')
-      const coordinates=new Float32Array(vertices.length/9*2)
-      coordinates.set(label.uvs,opaque.length/9*2)
+      const coordinates=new Float32Array((glassStart + glassCount)*2)
+      coordinates.set(label.uvs,opaqueCount*2)
       gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffer)
       gl.bufferData(gl.ARRAY_BUFFER,coordinates,gl.STATIC_DRAW)
       gl.enableVertexAttribArray(3)
@@ -151,16 +157,16 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
         gl.uniform1f(uniforms.glass,0)
         gl.uniform1f(uniforms.textured,0)
         gl.bindVertexArray(vao)
-        gl.drawArrays(gl.TRIANGLES,0,opaque.length/9)
+        if (opaqueCount) gl.drawArrays(gl.TRIANGLES,0,opaqueCount)
         if (labelTexture) {
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D,labelTexture)
           gl.uniform1i(uniforms.labelTexture,0)
           gl.uniform1f(uniforms.textured,1)
-          gl.drawArrays(gl.TRIANGLES,opaque.length/9,labelVertices.length/9)
+          gl.drawArrays(gl.TRIANGLES,opaqueCount,labelCount)
           gl.uniform1f(uniforms.textured,0)
         }
-        if (glass.length && includeGlass) {
+        if (glassCount && includeGlass) {
           gl.uniform1f(uniforms.glass,1)
           gl.enable(gl.BLEND)
           gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
@@ -169,7 +175,7 @@ export function createRoomObjectRenderer(gl: WebGL2RenderingContext, geometry: R
           gl.enable(gl.CULL_FACE)
           for (const face of [gl.FRONT,gl.BACK]) {
             gl.cullFace(face)
-            gl.drawArrays(gl.TRIANGLES,glassStart,glass.length/9)
+            gl.drawArrays(gl.TRIANGLES,glassStart,glassCount)
           }
           gl.disable(gl.CULL_FACE)
           gl.depthMask(true)

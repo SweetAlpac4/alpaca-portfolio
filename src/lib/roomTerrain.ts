@@ -2,10 +2,7 @@ type Point = [number, number, number]
 
 /** Separate, inexpensive outdoor mesh: the room's baked UVs stay untouched. */
 export function createRoomTerrain() {
-  const atlas = document.createElement('canvas')
-  atlas.width = atlas.height = 512
-  const context = atlas.getContext('2d')
-  if (!context) throw new Error('Terrain texture canvas is unavailable')
+  const atlas = new Uint8ClampedArray(512 * 512 * 4)
   const random = (x: number, z: number) => {
     const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453
     return n - Math.floor(n)
@@ -16,18 +13,16 @@ export function createRoomTerrain() {
     [grass, [108, 137, 73]], [soil, [118, 85, 57]], [stone, [116, 118, 103]],
     [stem, [80, 113, 57]], [cream, [239, 228, 190]], [gold, [220, 174, 69]], [pink, [189, 125, 118]],
   ]
-  const pixels = context.createImageData(atlas.width, atlas.height)
   for (const [tile, color] of colors) {
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
       const variation = (random(Math.floor(x / 4) + tile, Math.floor(y / 4)) - .5) * (tile === soil ? 16 : 9)
-      const offset = ((Math.floor(tile / 8) * 64 + y) * atlas.width + tile % 8 * 64 + x) * 4
-      pixels.data[offset] = Math.round(color[0] + variation)
-      pixels.data[offset + 1] = Math.round(color[1] + variation)
-      pixels.data[offset + 2] = Math.round(color[2] + variation)
-      pixels.data[offset + 3] = 255
+      const offset = ((Math.floor(tile / 8) * 64 + y) * 512 + tile % 8 * 64 + x) * 4
+      atlas[offset] = Math.round(color[0] + variation)
+      atlas[offset + 1] = Math.round(color[1] + variation)
+      atlas[offset + 2] = Math.round(color[2] + variation)
+      atlas[offset + 3] = 255
     }
   }
-  context.putImageData(pixels, 0, 0)
   const vertices: number[] = []
   function face(points: Point[], normal: Point, tile: number, shade = 1) {
     const uv = [[0, 0], [1, 0], [1, 1], [0, 1]]
@@ -87,5 +82,5 @@ export function createRoomTerrain() {
       box(x, top + height + .025, z, .055, .035, .055, gold)
     }
   }
-  return { vertices: new Float32Array(vertices), atlas }
+  return { vertices: new Float32Array(vertices), atlas: new Uint8Array(atlas.buffer) }
 }

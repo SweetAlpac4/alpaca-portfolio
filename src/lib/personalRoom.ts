@@ -6,7 +6,7 @@ import wallpaperUrl from '../assets/room/laptop-wallpaper.jpg'
 import { createRoomGeometry, LAPTOP_BASE, LAPTOP_SCREEN } from './roomGeometry'
 import { createRoomTerrain } from './roomTerrain'
 import { ROOM_HOTSPOTS, type RoomHotspotId } from './roomHotspots'
-import { createRoomObjectRenderer } from './roomObjectRenderer'
+import { createRoomObjectRenderer, type RoomObjectGeometry } from './roomObjectRenderer'
 
 export type RoomLighting = 'sunset' | 'night'
 export type RoomRenderer = {
@@ -400,7 +400,37 @@ void main() {
 }`
 
 /** A self-contained, on-demand WebGL scene. Resources belong to this room instance. */
-export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptions): RoomRenderer {
+type PreparedMesh = {
+  room: ReturnType<typeof createRoomGeometry>
+  terrain: ReturnType<typeof createRoomTerrain>
+  objects: (RoomObjectGeometry | null)[]
+}
+
+// Terminating the one-shot worker also releases its temporary geometry arrays.
+// Unsupported or blocked workers fall back to the same generators on the main thread.
+export async function prepareRoomMesh(signal: AbortSignal): Promise<PreparedMesh | undefined> {
+  if (signal.aborted || typeof Worker === 'undefined') return
+  let worker: Worker
+  try {
+    worker = new Worker(new URL('./roomMesh.worker.ts', import.meta.url), { type: 'module' })
+  } catch { return }
+  return new Promise(resolve => {
+    const cancel = () => finish()
+    const timeout = window.setTimeout(cancel, 3000)
+    function finish(mesh?: PreparedMesh) {
+      window.clearTimeout(timeout)
+      signal.removeEventListener('abort', cancel)
+      worker.terminate()
+      resolve(mesh)
+    }
+    signal.addEventListener('abort', cancel)
+    worker.onerror = event => { event.preventDefault(); cancel() }
+    worker.onmessageerror = cancel
+    worker.onmessage = event => finish(event.data)
+  })
+}
+
+export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptions, prepared?: PreparedMesh): RoomRenderer {
   const context = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' })
   if (!context) throw new Error('WebGL 2 is unavailable')
   const gl = context
@@ -414,6 +444,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     disposed = true
     cancelFrame(frame)
     resources.splice(0).reverse().forEach(release => release())
+    canvas.width = canvas.height = 0
     if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 
@@ -455,11 +486,12 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     resources.push(() => gl.deleteFramebuffer(value))
     return value
   }
-  function uploadMesh(vertices: Float32Array, lightUvs: Float32Array) {
+  function uploadMesh(vertices: Float32Array, lighting?: { lightUvs: Float32Array; indices: Uint32Array }) {
     const vao = gl.createVertexArray()
     const buffer = gl.createBuffer()
+    if (vao) resources.push(() => gl.deleteVertexArray(vao))
+    if (buffer) resources.push(() => gl.deleteBuffer(buffer))
     if (!vao || !buffer) throw new Error('Unable to allocate room geometry')
-    resources.push(() => { gl.deleteVertexArray(vao); gl.deleteBuffer(buffer) })
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
@@ -468,54 +500,66 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       gl.enableVertexAttribArray(location)
       gl.vertexAttribPointer(location, size, gl.FLOAT, false, 44, offset * 4)
     })
+    if (!lighting) return { vao, count: vertices.length / 11 }
+    const elements = gl.createBuffer()
+    if (!elements) throw new Error('Unable to allocate room indices')
+    resources.push(() => gl.deleteBuffer(elements))
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, lighting.indices, gl.STATIC_DRAW)
     const lightBuffer = gl.createBuffer()
     if (!lightBuffer) throw new Error('Unable to allocate lightmap coordinates')
     resources.push(() => gl.deleteBuffer(lightBuffer))
     gl.bindBuffer(gl.ARRAY_BUFFER, lightBuffer)
-    // The shadow-only roof is appended after the visible vertices.
-    const coordinates = new Float32Array(vertices.length / 11 * 2)
-    coordinates.set(lightUvs)
-    gl.bufferData(gl.ARRAY_BUFFER, coordinates, gl.STATIC_DRAW)
+    // Only the scene pass uses this attribute. Shadow-only indices are drawn
+    // with a position-only shader, so no extra roof UVs are needed.
+    gl.bufferData(gl.ARRAY_BUFFER, lighting.lightUvs, gl.STATIC_DRAW)
     gl.enableVertexAttribArray(6)
     gl.vertexAttribPointer(6, 2, gl.FLOAT, false, 8, 0)
-    return { vao, count: vertices.length / 11 }
+    return { vao, count: lighting.indices.length }
+  }
+  const locations = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>()
+  function uniform(program: WebGLProgram, name: string) {
+    let cache = locations.get(program)
+    if (!cache) locations.set(program, cache = new Map())
+    if (!cache.has(name)) cache.set(name, gl.getUniformLocation(program, name))
+    return cache.get(name) ?? null
   }
   function matrix(program: WebGLProgram, name: string, value: Float32Array) {
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, name), false, value)
+    gl.uniformMatrix4fv(uniform(program, name), false, value)
   }
   function vector(program: WebGLProgram, name: string, value: Vector3) {
-    gl.uniform3fv(gl.getUniformLocation(program, name), value)
+    gl.uniform3fv(uniform(program, name), value)
   }
   function scalar(program: WebGLProgram, name: string, value: number) {
-    gl.uniform1f(gl.getUniformLocation(program, name), value)
+    gl.uniform1f(uniform(program, name), value)
   }
   function bindTexture(program: WebGLProgram, name: string, value: WebGLTexture, unit: number) {
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_2D, value)
-    gl.uniform1i(gl.getUniformLocation(program, name), unit)
+    gl.uniform1i(uniform(program, name), unit)
   }
 
   try {
     const sceneProgram = shaderProgram(vertexSource, fragmentSource)
     const shadowProgram = shaderProgram(depthVertexSource, depthFragmentSource)
     const postProgram = shaderProgram(postVertexSource, postFragmentSource)
-    const { vertices, visibleVertexCount, lightUvs, atlas: materialAtlas } = createRoomGeometry()
-    const mesh = uploadMesh(vertices, lightUvs)
-    const terrain = createRoomTerrain()
-    const terrainMesh = uploadMesh(terrain.vertices, new Float32Array(0))
-    const objects = ROOM_HOTSPOTS.map(hotspot => {
-      const renderer = createRoomObjectRenderer(gl, hotspot.createGeometry(), requestDraw)
+    const { vertices, visibleVertexCount, indices, lightUvs, atlas: materialAtlas } = prepared?.room ?? createRoomGeometry()
+    const mesh = uploadMesh(vertices, { indices, lightUvs })
+    const terrain = prepared?.terrain ?? createRoomTerrain()
+    const terrainMesh = uploadMesh(terrain.vertices)
+    const objects = ROOM_HOTSPOTS.map((hotspot, index) => {
+      const renderer = createRoomObjectRenderer(gl, prepared?.objects[index] ?? hotspot.createGeometry(), requestDraw)
       resources.push(renderer.dispose)
       return { hotspot, renderer }
     })
     const terrainAtlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, terrain.atlas)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, terrain.atlas)
     const atlas = texture()
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, materialAtlas)
     const shadowTexture = texture()
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null)
     const shadowBuffer = framebuffer()
@@ -532,9 +576,12 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
     gl.useProgram(shadowProgram)
     matrix(shadowProgram, 'viewProjection', lightProjection)
     gl.bindVertexArray(mesh.vao)
-    gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0)
     gl.bindVertexArray(terrainMesh.vao)
     gl.drawArrays(gl.TRIANGLES, 0, terrainMesh.count)
+    // Object programs have a sampler on unit zero. Sampling the attached
+    // depth texture would invalidate their draws even with labels disabled.
+    gl.bindTexture(gl.TEXTURE_2D, atlas)
     for (const { hotspot, renderer } of objects) renderer.draw(lightProjection, hotspot.position, hotspot.scale, 0, 0, SUN, false)
 
     const dayLighting = texture()
@@ -583,7 +630,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         throw error
       }
     }
+    let idleRelease: number | undefined
     function releaseTargets() {
+      window.clearTimeout(idleRelease)
+      idleRelease = undefined
       targets?.dispose()
       targets = null
     }
@@ -637,7 +687,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       options.onScreenBounds?.(left, top, right - left, bottom - top)
     }
     function requestDraw() {
-      if (!disposed && !frame && !document.hidden) frame = requestFrame(draw)
+      // The loading overlay hides the canvas until lighting resolves or times out.
+      if (disposed || frame || document.hidden || !lightingSettled) return
+      window.clearTimeout(idleRelease)
+      frame = requestFrame(draw)
     }
     function prepareTargets() {
       const pixelBudget = laptopOpen ? 8_000_000 : 3_200_000
@@ -713,7 +766,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(sceneProgram, 'eye', camera.eye)
         scalar(sceneProgram, 'night', night)
         bindTexture(sceneProgram, 'wallpaper', wallpaper, 4)
-        gl.uniform2f(gl.getUniformLocation(sceneProgram, 'wallpaperFit'), ...wallpaperFit)
+        gl.uniform2f(uniform(sceneProgram, 'wallpaperFit'), ...wallpaperFit)
         const squishAge = (now - squishStart) / 1000
         scalar(sceneProgram, 'squish', motion.matches ? 0 : Math.exp(-squishAge * 5) * Math.sin(squishAge * 19))
         scalar(sceneProgram, 'bakedReady', bakedReady)
@@ -722,7 +775,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         bindTexture(sceneProgram, 'atlas', atlas, 0)
         bindTexture(sceneProgram, 'shadowMap', shadowTexture, 1)
         gl.bindVertexArray(mesh.vao)
-        gl.drawArrays(gl.TRIANGLES, 0, visibleVertexCount)
+        gl.drawElements(gl.TRIANGLES, visibleVertexCount, gl.UNSIGNED_INT, 0)
         scalar(sceneProgram, 'bakedReady', 0)
         bindTexture(sceneProgram, 'atlas', terrainAtlas, 0)
         gl.bindVertexArray(terrainMesh.vao)
@@ -746,7 +799,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         vector(postProgram, 'cameraForward', forward)
         vector(postProgram, 'cameraRight', right)
         vector(postProgram, 'cameraUp', cross(right, forward))
-        gl.uniform2f(gl.getUniformLocation(postProgram, 'resolution'), width, height)
+        gl.uniform2f(uniform(postProgram, 'resolution'), width, height)
         scalar(postProgram, 'night', night)
         gl.bindVertexArray(null)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -766,9 +819,10 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
         }
         if (completed) options.onLaptop()
         if (transition || lightingTransition || now - squishStart < 1400) requestDraw()
-        // The settled laptop displays the last composited frame. The full-size
-        // multisampled and resolved attachments are only needed during a redraw.
+        // Keep the composited frame, not the offscreen attachments. Allow short
+        // pauses between drag events without reallocating the targets.
         else if (laptopOpen) releaseTargets()
+        else idleRelease = window.setTimeout(releaseTargets, 500)
       } catch {
         dispose()
         options.onError()
@@ -906,6 +960,7 @@ export function createPersonalRoom(canvas: HTMLCanvasElement, options: RoomOptio
       if (document.hidden) {
         cancelFrame(frame)
         frame = 0
+        releaseTargets()
       } else requestDraw()
     }
     const observer = new ResizeObserver(requestDraw)

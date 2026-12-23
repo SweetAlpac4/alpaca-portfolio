@@ -1,0 +1,47 @@
+{
+  "collected": {
+    "pssMiB": 377.42,
+    "rssMiB": 701.74,
+    "ussMiB": 272.11,
+    "gpuPssMiB": 117.76,
+    "gpuRssMiB": 174.3,
+    "gpuUssMiB": 94.06,
+    "rendererPssMiB": 152.42,
+    "rendererRssMiB": 205.09,
+    "rendererUssMiB": 127.96,
+    "usedSize": 5886476,
+    "totalSize": 6627328,
+    "embedderHeapUsedSize": 3271712,
+    "backingStorageSize": 882577
+  },
+  "idle": {
+    "pssMiB": 375.93,
+    "rssMiB": 698.91,
+    "ussMiB": 272.02,
+    "gpuPssMiB": 116.96,
+    "gpuRssMiB": 172.85,
+    "gpuUssMiB": 93.96,
+    "rendererPssMiB": 151.73,
+    "rendererRssMiB": 203.71,
+    "rendererUssMiB": 127.98,
+    "usedSize": 5894988,
+    "totalSize": 6627328,
+    "embedderHeapUsedSize": 3554792,
+    "backingStorageSize": 882608
+  },
+  "pressure": {
+    "pssMiB": 368.24,
+    "rssMiB": 691.94,
+    "ussMiB": 264.07,
+    "gpuPssMiB": 116.22,
+    "gpuRssMiB": 172.28,
+    "gpuUssMiB": 93.16,
+    "rendererPssMiB": 144.65,
+    "rendererRssMiB": 196.69,
+    "rendererUssMiB": 120.88,
+    "usedSize": 5894988,
+    "totalSize": 6627328,
+    "embedderHeapUsedSize": 3554792,
+    "backingStorageSize": 882608
+  }
+}

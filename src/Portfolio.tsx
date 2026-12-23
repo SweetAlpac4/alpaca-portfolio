@@ -182,12 +182,20 @@ export function Portfolio() {
       }, { root: world, rootMargin: `${margin}px 0px` })
       biomes.forEach(biome => nearby?.observe(biome))
     }
+    // Warm neighbors still need layout, but their decorative loops can sleep.
+    const visible = new IntersectionObserver(entries => {
+      for (const { target, intersectionRatio } of entries) {
+        target.toggleAttribute('data-offscreen', intersectionRatio === 0)
+      }
+    }, { root: world, threshold: [0, .0001] })
+    biomes.forEach(biome => visible.observe(biome))
     const viewportResize = new ResizeObserver(observe)
     viewportResize.observe(world)
     observe()
     return () => {
       nearby?.disconnect()
       viewportResize.disconnect()
+      visible.disconnect()
       resize.disconnect()
     }
   }, [])
@@ -347,7 +355,7 @@ export function Portfolio() {
       {travel && <WorldTravel effect={travel.effect} ready={gameWorld === travel.destination} onCovered={() => setGameWorld(travel.destination)} onFinish={() => setTravel(null)} />}
 
       <div ref={portfolioRef}>
-        <div className="world" ref={worldRef} onScroll={onScroll} onFocusCapture={event => {
+        <div className="world" data-covered={mapOpen || gameWorld ? '' : undefined} ref={worldRef} onScroll={onScroll} onFocusCapture={event => {
           const biome = event.target.closest('.biome')
           if (biome) warmBiome.current(biome)
         }}>

@@ -120,7 +120,7 @@ try {
     await lighting.click()
 
     if (device === 'desktop') {
-      for (const object of ['diary', 'music', 'lavender']) {
+      for (const object of ['diary', 'music', 'lavender', 'terrarium', 'ship']) {
         await page.locator(`.personal-room__hotspot[data-hotspot="${object}"]`).evaluate(button => button.click())
         const panel = page.locator('dialog[open]').last()
         await panel.waitFor()
@@ -130,6 +130,7 @@ try {
       }
     }
 
+    assert.equal(await room.locator('canvas.personal-room__canvas').evaluate(canvas => canvas.getContext('webgl2').getError()), 0)
     const laptop = page.locator('.personal-room__laptop')
     // On narrow displays a neighboring touch hotspot can cover the laptop's center.
     if (device === 'mobile') await laptop.press('Enter')
