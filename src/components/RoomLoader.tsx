@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import poster from '../assets/room/loader-poster.png?inline'
+import poster from '../assets/room/loader-poster.png'
 import { createAlpacaLoader } from '../lib/alpacaLoader'
 
 export function RoomLoader() {
@@ -56,7 +56,7 @@ export function RoomLoader() {
   }, [])
   return <div className="room-hop-loader" aria-hidden="true">
     <div className="room-hop-loader__visual">
-      <img className="room-hop-loader__poster" src={poster} width={200} height={200} alt="" loading="eager" />
+      <img className="room-hop-loader__poster" src={poster} width={200} height={200} alt="" loading="eager" fetchPriority="high" />
       <div ref={host} className="room-hop-loader__canvas-host" />
     </div>
     <span className="room-hop-loader__brand">alpaca &amp; co.</span>
